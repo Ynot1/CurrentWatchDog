@@ -936,7 +936,7 @@ if (WiFi.status() != WL_CONNECTED) {
             //client.println("text-decoration: none; font-size: 10px; margin: 2px; cursor: pointer;}");
 
             // Web Page Heading
-            client.println("<body><h1>SmartHome WatchDog Status c</h1>");
+            client.println("<body><h1>SmartHome WatchDog Status</h1>");
 
             // Display current watchdog state
             //client.println("<p>Current State " + NormalFaultState + "</p>");
@@ -1077,7 +1077,8 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
                   client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID35Color) + "\"></div>");
       
                   client.print("<p> Freezer Alarm </p>");
-                  client.print("<p> 1.8 </p>");
+                  client.print("<p> <a href=\"http://192.168.1.8\">1.8</a> </p>");
+                  //client.print("<p> 1.8 </p>");
 
                   client.print("</div>"); // bar container                 
                   
@@ -1094,7 +1095,8 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
                   client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID40Color) + "\"></div>");
       
                   client.print("<p> 27A Security </p>");
-                  client.print("<p> 1.11 </p>");
+                  //client.print("<p> 1.11 </p>");
+                  client.print("<p> <a href=\"http://192.168.1.11\">1.11</a> </p>");
 
                   client.print("</div>"); // bar container 
                   client.print("</div>"); // chart
