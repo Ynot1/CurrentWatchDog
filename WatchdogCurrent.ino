@@ -534,15 +534,16 @@ if (WiFi.status() != WL_CONNECTED) {
             WDResponcesArray[FirstFreeSlot] = WDEntry;  
             TwitchLED ();  
             }
-            if (header.indexOf("Host: WatchDog Endpoint30") >= 0) {
+            if (header.indexOf("Host: WatchDog Endpoint30\r") >= 0) {
             WDEntry = 30;  
             ClearWDEntrySlots ();
             FindFreeSlot(); // Finds the first empty slot  in the array - FirstFreeSlot is the index of that slot
             WDResponcesArray[FirstFreeSlot] = WDEntry;
             TwitchLED ();    
             }
-
-            if (header.indexOf("Host: ProxyRequest2") >= 0) {
+            header.trim();
+            if (header == "Host: ProxyRequest2") {
+            //if (header.indexOf("Host: ProxyRequest2") >= 0) {
             ProxyRequestText = "27a Security Set";
             ProxyRequestID = 2;
             NotifyAlexaProxy ();
@@ -553,8 +554,9 @@ if (WiFi.status() != WL_CONNECTED) {
             ProxyLogArray[59] = (String(ProxyRequestText));
             TwitchLED ();    
             }
-
-            if (header.indexOf("Host: ProxyRequest3") >= 0) {
+            header.trim();
+            if (header == "Host: ProxyRequest3") {
+            //if (header.indexOf("Host: ProxyRequest3\r") >= 0) {// code 30 ect was triggering this as well
             ProxyRequestText = "27a Security UnSet";
             ProxyRequestID = 3;
             NotifyAlexaProxy ();
@@ -934,7 +936,7 @@ if (WiFi.status() != WL_CONNECTED) {
             //client.println("text-decoration: none; font-size: 10px; margin: 2px; cursor: pointer;}");
 
             // Web Page Heading
-            client.println("<body><h1>SmartHome WatchDog Status</h1>");
+            client.println("<body><h1>SmartHome WatchDog Status c</h1>");
 
             // Display current watchdog state
             //client.println("<p>Current State " + NormalFaultState + "</p>");
@@ -1475,9 +1477,7 @@ void TwitchLED () {
         // Configures static IP address
         if (!WiFi.config(local_IP, gateway, subnet, primaryDNS, secondaryDNS)) {
           Serial.println("STA Failed to configure");
-        // this locked in ip address makes the clock sync fail
-        // fixed by locking mac address to ip address in the router config instead
-        // Add DNS Settings , and ^^ this will go away!
+
         }
        
       WiFi.begin(RunTimessid, RunTimepassword);
