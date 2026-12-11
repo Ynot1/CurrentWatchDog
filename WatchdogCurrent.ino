@@ -239,7 +239,7 @@ void setup() {
   pinMode(GPIO2, OUTPUT);
   Serial.begin(115200);
 
-  WiFi.setSleepMode(WIFI_NONE_SLEEP);
+  //WiFi.setSleepMode(WIFI_NONE_SLEEP);
 
   Serial.println("void setup starting ");
   Serial.println("Booting Watchdog  Dec 2026, 2 sec delay...");
@@ -1873,6 +1873,10 @@ boolean connectWifi() {
   int i = 0;
 
   WiFi.mode(WIFI_STA);
+
+    WiFi.setSleepMode(WIFI_NONE_SLEEP); // lets add this to everything, like the OTA stuff
+      WiFi.setAutoReconnect(true);
+      WiFi.persistent(false); // Prevents wearing out flash on reconnects
 
   // Configures static IP address
   if (!WiFi.config(local_IP, gateway, subnet, primaryDNS, secondaryDNS)) {
