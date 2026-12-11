@@ -68,7 +68,7 @@ const int GPIO2 = 2;  // GPIO2 pin - on board LED of some of the ESP-01 variants
 const int PushButtonPin = 3;  // RXD pb not used currently
 
 
-const int NUM_DEVICES = 11;
+const int NUM_DEVICES = 12;
 
 // 1. Declare your individual named IP variables first
 const IPAddress Router1IP(192, 168, 1, 1);          // index 0
@@ -82,6 +82,7 @@ const IPAddress HomeSecurityIP(192, 168, 1, 11);    // index 7
 const IPAddress CatFeederIP(192, 168, 1, 12);       // index 8
 const IPAddress Bridge1IP(192, 168, 1, 253);        // index 9
 const IPAddress Bridge2IP(192, 168, 1, 254);        // index 10
+const IPAddress InternetIP(1, 1, 1, 1);             // index 11 (Cloudflare DNS)
 
 // 2. Put the variable names into the array (separated by commas)
 const IPAddress deviceIPs[NUM_DEVICES] = {
@@ -95,7 +96,8 @@ const IPAddress deviceIPs[NUM_DEVICES] = {
   HomeSecurityIP,
   CatFeederIP,
   Bridge1IP,
-  Bridge2IP
+  Bridge2IP,
+  InternetIP
 };
 
 // Stores the latest online/offline status (defaults to false/red on boot)
@@ -993,17 +995,17 @@ void loop() {
                 //client.println("text-decoration: none; font-size: 10px; margin: 2px; cursor: pointer;}");
 
                 // Web Page Heading
-                client.println("<body><h1>SmartHome WatchDog Status</h1>");
+                client.println("<body><h1>SmartHome Network Status</h1>");
 
                 // Display current watchdog state
                 //client.println("<p>Current State " + NormalFaultState + "</p>");
-
+                /*
                 if (NormalFaultState == "Fault") {
                   client.println("<p><a href=\"/2/on\"><button class=\"button buttonFault\">Fault</button></a> </p>");
                 } else {
                   client.println("<p><a href=\"/2/off\"><button class=\"button buttonNormal\">Normal</button></a></p>");
                 }
-
+*/
                 switch (PageMode) {  // { 0 =  WatchDog, 1 = WDFailLog, 2 = not used, 3 = ProxyLog2
 
                   case 0:  // "WatchDog" :
@@ -1191,8 +1193,6 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
                     client.print("</div>");  // bar container
 
                     client.print("<div class=\"bar-container\"style=\"position: relative; left:260px; top: -470px;  width: 60px; height: 100px; \" > ");
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:65px; top: -172px;  width: 60px; height: 100px; \" > "); // very low centre
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:406px; top: -600px;  width: 60px; height: 100px; \" > ");
                     client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID40Color) + "\"></div>");
 
                     // Home Security (Index 7 in deviceIPs)
@@ -1210,8 +1210,42 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
                     //client.print("<p> Network Map </p>");
 
                     {  // avoids // Compilation error: jump to case label
-                      client.print("<div style=\"display:flex; gap:6px; align-items:center;\">");
+                       //client.print("<div style=\"display:flex; gap:6px; align-items:center; width:fit-content; margin:-80px auto 0 auto;\">");
+                       //client.print("<div style=\"display:flex; gap:6px; align-items:center; width:fit-content; margin:-80px auto 0 auto; transform:translateX(-35px);\">");
+                      client.print("<div style=\"display:flex; gap:6px; align-items:center; width:fit-content; margin:-80px auto 0 auto; transform:translateX(-95px);\">");
 
+                      //client.print("<div style=\"display:flex; gap:6px; align-items:center;\">");
+                      // 0. CHORUS FIBRE (1.1.1.1 - Index 11)
+                      bool wanOk = deviceOnline[11];
+                      client.print("<div class=\"net-card\">");
+                      client.print("<p style=\"margin:2px 0; font-size:13px;\">Chorus Fibre</p>");
+                      client.print("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\" class=\"");
+                      client.print(wanOk ? "" : "err-icon");
+                      client.print("\">");
+                      // Globe turns green when online, red when offline
+                      client.print("<circle cx=\"24\" cy=\"21\" r=\"14\" fill=\"");
+                      client.print(wanOk ? "#e8f8ed" : "#fdecea");
+                      client.print("\" stroke=\"");
+                      client.print(wanOk ? "#28a745" : "#dc3545");
+                      client.print("\" stroke-width=\"2\"/>");
+                      client.print("<ellipse cx=\"24\" cy=\"21\" rx=\"6\" ry=\"14\" fill=\"none\" stroke=\"");
+                      client.print(wanOk ? "#28a745" : "#dc3545");
+                      client.print("\" stroke-width=\"1.5\"/>");
+                      client.print("<line x1=\"10\" y1=\"21\" x2=\"38\" y2=\"21\" stroke=\"");
+                      client.print(wanOk ? "#28a745" : "#dc3545");
+                      client.print("\" stroke-width=\"1.5\"/>");
+                      // Animated pulse ring around globe when online
+                      if (wanOk) {
+                        client.print("<circle class=\"ok-wave\" cx=\"24\" cy=\"21\" r=\"17\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"1.5\"/>");
+                      }
+                      client.print("</svg>");
+                      client.print("<div style=\"background:");
+                      client.print(wanOk ? "#28a745" : "#dc3545");
+                      client.print("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.1.1.1</div>");
+                      client.print("</div>");
+
+
+                      /*
                       // 0. CHORUS FIBRE (Static Internet Globe)
                       client.print("<div class=\"net-card\">");
                         client.print("<p style=\"margin:2px 0; font-size:13px;\">Chorus Fibre</p>");
@@ -1224,10 +1258,11 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
                         client.print("</svg>");
                         client.print("<div style=\"background:#0288d1; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">WAN</div>");
                       client.print("</div>");
+*/
 
                       // CONNECTOR 0: Static horizontal Fibre/ONT line (Chorus Fibre -> Router 1)
                       client.print("<svg style=\"flex-shrink:0;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\">");
-                        client.print("<line x1=\"0\" y1=\"10\" x2=\"24\" y2=\"10\" stroke=\"#555\" stroke-width=\"3\" stroke-linecap=\"round\"/>");
+                      client.print("<line x1=\"0\" y1=\"10\" x2=\"24\" y2=\"10\" stroke=\"#555\" stroke-width=\"3\" stroke-linecap=\"round\"/>");
                       client.print("</svg>");
 
                       // 1. ROUTER 1 (192.168.1.1 - Index 0)
