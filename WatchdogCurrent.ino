@@ -7,7 +7,9 @@
 // added test button (simulates a basement flood event)
 // changed web display from showing id number for each device. to its known fixed ip address
 //added and tested OTA updates
+//forced clock sysnc whenever hour counter is >=24
 
+//added last updated string and displayed that on status page
 
 //#Correct board type for the esp-01 is "generic esp8266"
 // boards url http://arduino.esp8266.com/stable/package_esp8266com_index.json
@@ -25,6 +27,8 @@
 #define STACODE "amzn1.ask.account.AFHAAQFF43O6XBUSKHQ537XX66QPLCHNUASFIJV6DS4R3Q2NFCMQDCXQLNKFRTM2RQ7SDI6U5RNR6IRXPUYDR4GEYKDJBV6XZKWOT4ZLLG3XRTAJBFLQHEGQZJDKX5YGTWWMJJ64XTHX7ASX4UZ6GFNJQICQI3UTIOQJUQCXSGXTFE4MULS6S7UJVRXAXVDPWQXICV6NKFB4QHQ"  // see www.virtualbuttons.com for more information
 
 //Version History
+
+const String LastUpDated = "13th Dec 2026";
 
 //ALL new & current references here
 
@@ -1015,6 +1019,8 @@ void loop() {
                     // Display current time of day
                     client.println("<p>Current Time is " + String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds) + ":" + "</p>");
 
+// Display Last UpDate Info
+                    client.println("<p>Last updated on " + LastUpDated + "</p>");
 
                     // Plot Watchdog Responces
 
@@ -1703,7 +1709,7 @@ client.print("</div>"); // Close flex row container
       UpTimeDays = UpTimeDays + 0.0417;  // (1/24)
                                          //Serial.println("UpTimeDays =  " + String(UpTimeDays) );
     }
-    if (currenthours == 24) {
+    if (currenthours >= 24) {
       // Things to do every day here
       currentseconds = 0;
       currentminutes = 0;
