@@ -28,7 +28,7 @@
 
 //Version History
 
-const String LastUpDated = "13th Dec 2026";
+const String LastUpDated = "15th Dec 2026";
 
 //ALL new & current references here
 
@@ -176,7 +176,7 @@ byte WDLoopTimer = 0;
 byte WDLoopTimerThreshold = 50;  // seconds - was 10seconds, got random triggers from garagedoor
 // Set your Static IP address
 //IPAddress local_IP(192, 168, 1, 60); // final fixed IP address for the watchdog collector (this code)
-IPAddress local_IP(192, 168, 1, 4);  // testing fixed IP address for the watchdog collector (this code)
+IPAddress local_IP(192, 168, 1, 100);  // testing fixed IP address for the watchdog collector (this code)
 IPAddress gateway(192, 168, 1, 1);
 IPAddress subnet(255, 255, 255, 0);
 IPAddress primaryDNS(8, 8, 8, 8);    // Google DNS (crucial for NTP time sync)
@@ -523,8 +523,12 @@ void loop() {
             client.println("Content-type:text/html");
             client.println("Connection: close");
             client.println();
-
+            Serial.println("the original last header was");
             Serial.println(header);
+            //header.trim();
+            // Serial.println("after a trim its...");
+            // Serial.println(header);
+
             //delay (5); // so you can interpet header contents
 
             // tidy up this rotten repetative code
@@ -598,9 +602,9 @@ void loop() {
               WDResponcesArray[FirstFreeSlot] = WDEntry;
               TwitchLED();
             }
-            header.trim();
-            if (header == "Host: ProxyRequest2") {
-              //if (header.indexOf("Host: ProxyRequest2") >= 0) {
+            //header.trim();
+            //if (header == "Host: ProxyRequest02") {
+            if (header.indexOf("Host: ProxyRequest02") >= 0) {
               ProxyRequestText = "27a Security Set";
               ProxyRequestID = 2;
               NotifyAlexaProxy();
@@ -611,9 +615,19 @@ void loop() {
               ProxyLogArray[59] = (String(ProxyRequestText));
               TwitchLED();
             }
-            header.trim();
-            if (header == "Host: ProxyRequest3") {
-              //if (header.indexOf("Host: ProxyRequest3\r") >= 0) {// code 30 ect was triggering this as well
+            //header.trim();
+
+            /* Header comes back as
+            POST / HTTP/1.1
+08:51:51.064 -> Host: ProxyRequest03
+08:51:51.064 -> Accept: '**. with a / between two *
+08:51:51.064 -> Connection: close
+08:51:51.064 -> Content-Type: application/x-www-form-urlencoded
+08:51:51.064 -> Content-Length: 0*/
+            //*/
+
+            // if (header == "Host: ProxyRequest03") {
+            if (header.indexOf("Host: ProxyRequest03") >= 0) {  // code 30 ect was triggering this as well
               ProxyRequestText = "27a Security UnSet";
               ProxyRequestID = 3;
               NotifyAlexaProxy();
@@ -624,46 +638,11 @@ void loop() {
               ProxyLogArray[59] = (String(ProxyRequestText));
               TwitchLED();
             }
-
-            if (header.indexOf("Host: ProxyRequest4") >= 0) {
+            //header.trim();
+            //if (header == "Host: ProxyRequest04") {
+            if (header.indexOf("Host: ProxyRequest04") >= 0) {
               ProxyRequestText = "27a Security Alarm Disarm with No Auth key found";
               ProxyRequestID = 4;
-              NotifyAlexaProxy();
-              RotateProxyLogArray();
-
-              ProxyLogArray[57] = (String(currentday) + " / " + String(currentmonth));
-              ProxyLogArray[58] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
-              ProxyLogArray[59] = (String(ProxyRequestText));
-              TwitchLED();
-            }
-
-            if (header.indexOf("Host: ProxyRequest02") >= 0) {
-              ProxyRequestText = "27a Security Set";
-              ProxyRequestID = 02;
-              NotifyAlexaProxy();
-              RotateProxyLogArray();
-
-              ProxyLogArray[57] = (String(currentday) + " / " + String(currentmonth));
-              ProxyLogArray[58] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
-              ProxyLogArray[59] = (String(ProxyRequestText));
-              TwitchLED();
-            }
-
-            if (header.indexOf("Host: ProxyRequest03") >= 0) {
-              ProxyRequestText = "27a Security UnSet";
-              ProxyRequestID = 03;
-              NotifyAlexaProxy();
-              RotateProxyLogArray();
-
-              ProxyLogArray[57] = (String(currentday) + " / " + String(currentmonth));
-              ProxyLogArray[58] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
-              ProxyLogArray[59] = (String(ProxyRequestText));
-              TwitchLED();
-            }
-
-            if (header.indexOf("Host: ProxyRequest04") >= 0) {
-              ProxyRequestText = "27a Security Alarm Sounding";
-              ProxyRequestID = 04;
               NotifyAlexaProxy();
               RotateProxyLogArray();
 
@@ -962,7 +941,7 @@ void loop() {
 
               case 2:  // Runtime Mode
 
-                //Display the comman parts of the sit/stand coach web page
+                //Display the comman parts of the web page
 
                 client.println("<!DOCTYPE html><html>");
                 client.println("<head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
@@ -977,8 +956,13 @@ void loop() {
                 client.print("@keyframes blink-err { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }");
                 client.print(".ok-wave { animation: pulse-ok 1.8s infinite ease-in-out; transform-origin: center; }");
                 client.print(".err-icon { animation: blink-err 1s infinite; }");
-                client.print(".net-card { width: 75px; text-align: center; font-family: sans-serif; }");
-                client.print(".net-card a { text-decoration: none; color: inherit; display: block; }");
+                //client.print(".net-card { width: 75px; text-align: center; font-family: sans-serif; }");
+                //client.print(".net-card a { text-decoration: none; color: inherit; display: block; }");
+                client.print(".net-card { width: 82px; text-align: center; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; }");
+                client.print(".net-card a { text-decoration: none; color: inherit; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; }");
+                client.print(".net-card p { margin: 2px 0 6px 0; font-size: 13px; line-height: 1.2; min-height: 3.6em; display: flex; align-items: flex-end; justify-content: center; }");
+                client.print(".net-card svg { display: block; margin: 0 auto 6px auto; flex-shrink: 0; }");
+                client.print(".net-card div { width: 100%; box-sizing: border-box; margin-top: auto; }");
 
 
 
@@ -1019,63 +1003,28 @@ void loop() {
                     // Display current time of day
                     client.println("<p>Current Time is " + String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds) + ":" + "</p>");
 
-// Display Last UpDate Info
+                    // Display Last UpDate Info
                     client.println("<p>Last updated on " + LastUpDated + "</p>");
 
                     // Plot Watchdog Responces
-
-                    client.println("<p>Watchdog Responces: </p>");
-                    RectWidth = 20;
-                    client.print("<div class=\"chart\" style=\" border:1px solid black; width: 560px; height: 100px; display: inline-block\" > ");
-
-                    // Plot 1st entry
-
-                    client.print("<div class=\"bar-container\"style=\"position: relative; left:22px; width: 20px; height: 100px; \" > ");
-
-
-                    RectHeight = 60;
-                    //compiles but shows black... client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + "rgb("+ WDResponcesArray[0]+ "," + WDResponcesArray[0]+ "," + WDResponcesArray[0]+")" + "\"></div>");
-
-                    // map index content to color
-                    // routine takes interger as input (as read from WDResponcesArray) and sets string RectColor to approprate color as defined in variable list
-                    StackedIndex = 0;
-
-                    MapColor();
-
-                    client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (RectColor) + "\"></div>");
-
-                    client.println("<p> 0 </p>");
-
-                    client.print("</div>");  // first element bar-container Array 0
-
-
-                    // plot next 23 entries
-
-                    for (StackedIndex = 1; StackedIndex < 24; StackedIndex = StackedIndex + 1) {
-                      client.print("<div class=\"bar-container\"style=\"position: relative; left:" + String((StackedIndex * 22) + 22) + "px; top: -" + String((StackedIndex * 100)) + "px; width: 20px; height: 100px; \" > ");
-
-
-                      //RectColor = NormalColor;
-                      MapColor();
-
+                    {  // avoids jump to case issue at compile time
+                      // Plot Watchdog Responces
+                      client.println("<p>Watchdog Responces: </p>");
+                      RectWidth = 20;
                       RectHeight = 60;
-                      // compiles but shows blackclient.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + + "rgb("+ WDResponcesArray[StackedIndex]+ "," + WDResponcesArray[StackedIndex]+ "," + WDResponcesArray[StackedIndex]+")" + "\"></div>");
-                      client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (RectColor) + "\"></div>");
 
-                      client.print("<div id=\"genericrectangle\" style=\"position: absolute; top: 76px; \">" + String(StackedIndex) + "</div>");
+                      client.print("<div class=\"chart\" style=\"border:1px solid black; display:inline-flex; gap:2px; padding:0 12px 8px 12px;\">");
 
-                      client.print("</div>");  // bar container
-                    }
+                      for (StackedIndex = 0; StackedIndex < 24; StackedIndex++) {
+                        MapColor();
+                        client.print("<div style=\"width:" + String(RectWidth) + "px; display:flex; flex-direction:column; align-items:center;\">");
+                        client.print("<div style=\"width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + RectColor + ";\"></div>");
+                        client.print("<div style=\"margin-top:16px; font-size:14px; line-height:1;\">" + String(StackedIndex) + "</div>");
+                        client.print("</div>");
+                      }
 
-                    client.print("</div>");  // chart
-
-                    client.println("<h1>"
-                                   "</h1>");  //blank line
-                    client.println("<h1>"
-                                   "</h1>");  //blank line
-                    client.println("<h1>"
-                                   "</h1>");  //blank line
-
+                      client.print("</div>");  // chart
+                    }                          // avoids jump to case issue at compile time
 
 
 
@@ -1096,131 +1045,41 @@ void loop() {
                     client.println("<p><a href=\"/TestFloodAlarm\"><button class=\"buttonsmall\"> Test Flood Alarm</button></a> </p>");
 
 
-                    /*
-String ID39Color = "MediumBlue"; // Garage door offline
-String ID38Color = "MediumAquaMarine"; // Cat feeder offline
-String ID37Color = "OrangeRed"; // Flood Alarm offline
-String ID36Color = "Purple"; // Tenant Burglar Alarm offline
-*/
+                    {  // avoids jump to case issue at compile time
+                      // Display Color Key
+                      client.println("<p>Color Key:</p>");
+                      RectWidth = 60;
+                      RectHeight = 60;
 
-                    // Display Color Key
-                    client.println("<p>Color Key: </p>");
+                      client.print("<div class=\"chart\" style=\"border:1px solid black; display:inline-flex; gap:6px; padding:8px; align-items:stretch;\">");
 
-                    RectWidth = 20;
-                    RectHeight = 60;
-                    client.print("<div class=\"chart\" style=\" border:1px solid black; width: 500px; height: 160px; display: inline-block\" > ");
+                      auto printKeyItem = [&](const String& color, const char* label, bool online, const char* ipSuffix) {
+                        client.print("<div style=\"width:64px; display:flex; flex-direction:column; align-items:center; text-align:center;\">");
+                        client.print("<div style=\"width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + color + ";\"></div>");
+                        client.print("<p style=\"margin:8px 0; flex-grow:1; line-height:1.2;\">" + String(label) + "</p>");
+                        client.print("<a href=\"http://192.168.1." + String(ipSuffix) + "\" style=\"display:block; width:100%; box-sizing:border-box; padding:4px 0; border-radius:4px; color:white; text-decoration:none; background-color:");
+                        client.print(online ? "green" : "red");
+                        client.print(";\">1." + String(ipSuffix) + "</a>");
+                        client.print("</div>");
+                      };
 
-                    client.print("<div class=\"bar-container\"style=\"position: relative; left:22px; width: 60px; height: 100px; \" > ");
-                    client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID39Color) + "\"></div>");
+                      printKeyItem(ID39Color, "Garage Door", deviceOnline[2], "6");
+                      printKeyItem(ID38Color, "Cat Feeder", deviceOnline[8], "12");
+                      printKeyItem(ID37Color, "Flood Alarm", deviceOnline[3], "7");
+                      printKeyItem(ID36Color, "Tenant Security", deviceOnline[6], "10");
+                      printKeyItem(ID35Color, "Freezer Alarm", deviceOnline[4], "8");
+                      printKeyItem(ID34Color, "Office Security", deviceOnline[5], "9");
+                      printKeyItem(ID40Color, "Home Security", deviceOnline[7], "11");
 
-                    // Garage Door (Index 2 in deviceIPs)
-                    client.print("<p> Garage Door </p>");
-                    client.print("<p style=\"background-color:");
-                    client.print(deviceOnline[2] ? "green" : "red");
-                    client.print("; padding:4px; border-radius:4px;\">");
-                    client.print("<a href=\"http://192.168.1.6\" style=\"color:white; text-decoration:none; display:block;\">1.6</a>");
-                    client.print("</p>");
-
-                    client.print("<div class=\"bar-container\"style=\"position: relative; left:65px; top: -170px;  width: 60px; height: 100px; \" > ");
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:70px; top: -175px;  width: 60px; height: 100px; \" > ");
-                    client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID38Color) + "\"></div>");
-
-                    // Cat Feeder (Index 2 in deviceIPs)
-                    client.print("<p> Cat Feeder </p>");
-                    client.print("<p style=\"background-color:");
-                    client.print(deviceOnline[8] ? "green" : "red");
-                    client.print("; padding:4px; border-radius:4px;\">");
-                    client.print("<a href=\"http://192.168.1.12\" style=\"color:white; text-decoration:none; display:block;\">1.12</a>");
-                    client.print("</p>");
-
-                    client.print("<div class=\"bar-container\"style=\"position: relative; left:65px; top: -170px;  width: 60px; height: 100px; \" > ");
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:100px; top: -180px;  width: 60px; height: 100px; \" > ");
-                    client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID37Color) + "\"></div>");
-
-                    // FLood Alarm (Index 3 in deviceIPs)
-                    client.print("<p> Flood Alarm </p>");
-                    client.print("<p style=\"background-color:");
-                    client.print(deviceOnline[3] ? "green" : "red");
-                    client.print("; padding:4px; border-radius:4px;\">");
-                    client.print("<a href=\"http://192.168.1.7\" style=\"color:white; text-decoration:none; display:block;\">1.7</a>");
-                    client.print("</p>");
-
-                    client.print("<div class=\"bar-container\"style=\"position: relative; left:65px; top: -170px;  width: 60px; height: 100px; \" > ");
-
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:214px; top: -300px;  width: 60px; height: 100px; \" > ");
-                    client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID36Color) + "\"></div>");
-
-
-                    // Tenant Security (Index 6 in deviceIPs)
-                    client.print("<p> Tenant Security </p>");
-                    client.print("<p style=\"background-color:");
-                    client.print(deviceOnline[6] ? "green" : "red");
-                    client.print("; padding:4px; border-radius:4px;\">");
-                    client.print("<a href=\"http://192.168.1.10\" style=\"color:white; text-decoration:none; display:block;\">1.10</a>");
-                    client.print("</p>");
-
-                    client.print("</div>");  // bar container
-
-                    client.print("<div class=\"bar-container\"style=\"position: relative; left:130px; top: -270px;  width: 60px; height: 100px; \" > ");
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:130px; top: -280px;  width: 60px; height: 100px; \" > ");
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:120px; top: -300px;  width: 60px; height: 100px; \" > ");
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:100px; top: -340px;  width: 60px; height: 100px; \" > ");
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:140px; top: -240px;  width: 60px; height: 100px; \" > ");
-                    client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID35Color) + "\"></div>");
-
-                    // Freezer Alarm (Index 4 in deviceIPs)
-                    client.print("<p> Freezer Alarm </p>");
-                    client.print("<p style=\"background-color:");
-                    client.print(deviceOnline[4] ? "green" : "red");
-                    client.print("; padding:4px; border-radius:4px;\">");
-                    client.print("<a href=\"http://192.168.1.8\" style=\"color:white; text-decoration:none; display:block;\">1.8</a>");
-                    client.print("</p>");
-
-
-                    client.print("</div>");                                                                                                               // bar container
-                    client.print("<div class=\"bar-container\"style=\"position: relative; left:195px; top: -370px;  width: 60px; height: 100px; \" > ");  //
-                                                                                                                                                          // client.print("<div class=\"bar-container\"style=\"position: relative; left:195px; top: -300px;  width: 60px; height: 100px; \" > ");// about 80 low
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:195px; top: -172px;  width: 60px; height: 100px; \" > ");// correct horizontal, heaps low?
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:195px; top: -240px;  width: 60px; height: 100px; \" > ");// correct horizontal, 120 low?
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:130px; top: -300px;  width: 60px; height: 100px; \" > ");// appears under previous
-                    //client.print("<div class=\"bar-container\"style=\"position: relative; left:130px; top: -300px;  width: 60px; height: 100px; \" > ");// appears under previoussition: relative; left:342px; top: -500px;  width: 60px; height: 100px; \" > ");// appears way to right
-                    // appears low centre client.print("<div class=\"bar-container\"style=\"position: relative; left:65px; top: -172px;  width: 60px; height: 100px; \" > ");
-
-                    client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID34Color) + "\"></div>");
-
-                    // Office Security (Index 5 in deviceIPs)
-                    client.print("<p> Office Security </p>");
-                    client.print("<p style=\"background-color:");
-                    client.print(deviceOnline[5] ? "green" : "red");
-                    client.print("; padding:4px; border-radius:4px;\">");
-                    client.print("<a href=\"http://192.168.1.9\" style=\"color:white; text-decoration:none; display:block;\">1.9</a>");
-                    client.print("</p>");
-
-                    client.print("</div>");  // bar container
-
-                    client.print("<div class=\"bar-container\"style=\"position: relative; left:260px; top: -470px;  width: 60px; height: 100px; \" > ");
-                    client.print("<div id=\"genericrectangle\" style=\"display:  width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + (ID40Color) + "\"></div>");
-
-                    // Home Security (Index 7 in deviceIPs)
-                    client.print("<p> Home Security </p>");
-                    client.print("<p style=\"background-color:");
-                    client.print(deviceOnline[7] ? "green" : "red");
-                    client.print("; padding:4px; border-radius:4px;\">");
-                    client.print("<a href=\"http://192.168.1.11\" style=\"color:white; text-decoration:none; display:block;\">1.11</a>");
-                    client.print("</p>");
-
-                    client.print("</div>");  // bar container
-                    client.print("</div>");  // chart
-                    //client.println("<h1>""</h1>");//blank line
-
-                    //client.print("<p> Network Map </p>");
+                      client.print("</div>");  // chart
+                    }                          // avoids jump to case issue at compile time
 
                     {  // avoids // Compilation error: jump to case label
-                       //client.print("<div style=\"display:flex; gap:6px; align-items:center; width:fit-content; margin:-80px auto 0 auto;\">");
-                       //client.print("<div style=\"display:flex; gap:6px; align-items:center; width:fit-content; margin:-80px auto 0 auto; transform:translateX(-35px);\">");
-                      client.print("<div style=\"display:flex; gap:6px; align-items:center; width:fit-content; margin:-80px auto 0 auto; transform:translateX(-95px);\">");
+                      //. Display network map
+                      //client.print("<div style=\"display:flex; gap:6px; align-items:center; width:fit-content; margin:24px auto 0 auto;\">");
+                      client.print("<div style=\"display:flex; gap:6px; align-items:stretch; width:fit-content; margin:24px auto 0 auto;\">");
 
-                      //client.print("<div style=\"display:flex; gap:6px; align-items:center;\">");
+ 
                       // 0. CHORUS FIBRE (1.1.1.1 - Index 11)
                       bool wanOk = deviceOnline[11];
                       client.print("<div class=\"net-card\">");
@@ -1250,24 +1109,9 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
                       client.print("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.1.1.1</div>");
                       client.print("</div>");
 
-
-                      /*
-                      // 0. CHORUS FIBRE (Static Internet Globe)
-                      client.print("<div class=\"net-card\">");
-                        client.print("<p style=\"margin:2px 0; font-size:13px;\">Chorus Fibre</p>");
-                        client.print("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\">");
-                          // Globe circle, equator, and meridian lines
-                          client.print("<circle cx=\"24\" cy=\"21\" r=\"15\" fill=\"#e8f4fd\" stroke=\"#0288d1\" stroke-width=\"2\"/>");
-                          client.print("<ellipse cx=\"24\" cy=\"21\" rx=\"7\" ry=\"15\" fill=\"none\" stroke=\"#0288d1\" stroke-width=\"1.5\"/>");
-                          client.print("<line x1=\"9\" y1=\"21\" x2=\"39\" y2=\"21\" stroke=\"#0288d1\" stroke-width=\"1.5\"/>");
-                          client.print("<path d=\"M12 13 Q24 16 36 13 M12 29 Q24 26 36 29\" fill=\"none\" stroke=\"#0288d1\" stroke-width=\"1.2\"/>");
-                        client.print("</svg>");
-                        client.print("<div style=\"background:#0288d1; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">WAN</div>");
-                      client.print("</div>");
-*/
-
                       // CONNECTOR 0: Static horizontal Fibre/ONT line (Chorus Fibre -> Router 1)
-                      client.print("<svg style=\"flex-shrink:0;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\">");
+                      client.print("<svg style=\"flex-shrink:0; align-self:flex-end; margin-bottom:32px;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\">");
+                      
                       client.print("<line x1=\"0\" y1=\"10\" x2=\"24\" y2=\"10\" stroke=\"#555\" stroke-width=\"3\" stroke-linecap=\"round\"/>");
                       client.print("</svg>");
 
@@ -1294,7 +1138,8 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
                       client.print("</a></div>");
 
                       // CONNECTOR 1: Static horizontal Ethernet line (Router 1 -> Bridge 1)
-                      client.print("<svg style=\"flex-shrink:0;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\">");
+                      client.print("<svg style=\"flex-shrink:0; align-self:flex-end; margin-bottom:32px;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\">");
+
                       client.print("<line x1=\"0\" y1=\"10\" x2=\"24\" y2=\"10\" stroke=\"#555\" stroke-width=\"3\" stroke-linecap=\"round\"/>");
                       client.print("</svg>");
 
@@ -1320,7 +1165,7 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
                       client.print("</a></div>");
 
                       // CONNECTOR 2: Static double-ended wireless lightning bolt (Bridge 1 <-> Bridge 2)
-                      client.print("<svg style=\"flex-shrink:0;\" width=\"36\" height=\"20\" viewBox=\"0 0 36 20\">");
+                      client.print("<svg style=\"flex-shrink:0; align-self:flex-end; margin-bottom:32px;\" width=\"36\" height=\"20\" viewBox=\"0 0 36 20\">");
                       client.print("<polyline points=\"8,6 2,10 8,14\" fill=\"none\" stroke=\"#f39c12\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>");
                       client.print("<polyline points=\"3,10 16,10 14,5 22,15 20,10 33,10\" fill=\"none\" stroke=\"#f39c12\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>");
                       client.print("<polyline points=\"28,6 34,10 28,14\" fill=\"none\" stroke=\"#f39c12\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>");
@@ -1348,7 +1193,7 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
                       client.print("</a></div>");
 
                       // CONNECTOR 3: Static horizontal Ethernet line (Bridge 2 -> Router 2)
-                      client.print("<svg style=\"flex-shrink:0;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\">");
+                      client.print("<svg style=\"flex-shrink:0; align-self:flex-end; margin-bottom:32px;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\">");
                       client.print("<line x1=\"0\" y1=\"10\" x2=\"24\" y2=\"10\" stroke=\"#555\" stroke-width=\"3\" stroke-linecap=\"round\"/>");
                       client.print("</svg>");
 
@@ -1377,153 +1222,6 @@ String ID36Color = "Purple"; // Tenant Burglar Alarm offline
 
                       client.print("</div>");
                     }  // avoids // Compilation error: jump to case label
-
-                    /*
-                    {  // to avoid Compilation error: jump to case label
-                      client.print("<div style=\"display:flex; gap:12px; align-items:flex-end;\">");
-
-                      // 1. ROUTER 1 (192.168.1.1 - Index 0)
-                      bool r1 = deviceOnline[0];
-                      client.print("<div class=\"net-card\"><a href=\"http://192.168.1.1\">");
-                      client.print("<p style=\"margin:2px 0; font-size:13px;\">Router 1</p>");
-                      client.print("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\" class=\"");
-                      client.print(r1 ? "" : "err-icon");
-                      client.print("\">");
-                      // Router body & antennas
-                      client.print("<rect x=\"6\" y=\"24\" width=\"36\" height=\"12\" rx=\"3\" fill=\"");
-                      client.print(r1 ? "#28a745" : "#dc3545");
-                      client.print("\"/>");
-                      client.print("<line x1=\"14\" y1=\"24\" x2=\"14\" y2=\"12\" stroke=\"#555\" stroke-width=\"2.5\"/>");
-                      client.print("<line x1=\"34\" y1=\"24\" x2=\"34\" y2=\"12\" stroke=\"#555\" stroke-width=\"2.5\"/>");
-                      // Animated signal waves (green when online)
-                      if (r1) {
-                        client.print("<path class=\"ok-wave\" d=\"M18 10 Q24 4 30 10 M15 6 Q24 -2 33 6\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"2\" stroke-linecap=\"round\"/>");
-                      }
-                      // Status LEDs on router
-                      client.print("<circle cx=\"13\" cy=\"30\" r=\"2\" fill=\"#fff\"/><circle cx=\"20\" cy=\"30\" r=\"2\" fill=\"#fff\"/>");
-                      client.print("</svg>");
-                      client.print("<div style=\"background:");
-                      client.print(r1 ? "#28a745" : "#dc3545");
-                      client.print("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.1</div>");
-                      client.print("</a></div>");
-
-                      // 2. BRIDGE 1 (192.168.1.253 - Index 9) - Dish facing right ->
-                      bool b1 = deviceOnline[9];
-                      client.print("<div class=\"net-card\"><a href=\"http://192.168.1.253\">");
-                      client.print("<p style=\"margin:2px 0; font-size:13px;\">Bridge 1</p>");
-                      client.print("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\" class=\"");
-                      client.print(b1 ? "" : "err-icon");
-                      client.print("\">");
-                      // Mast & Dish facing right
-                      client.print("<line x1=\"12\" y1=\"16\" x2=\"12\" y2=\"38\" stroke=\"#555\" stroke-width=\"3\"/>");
-                      client.print("<path d=\"M12 10 Q24 20 12 30 Z\" fill=\"");
-                      client.print(b1 ? "#28a745" : "#dc3545");
-                      client.print("\"/>");
-                      // Animated beam waves shooting right
-                      if (b1) {
-                        client.print("<path class=\"ok-wave\" d=\"M24 14 Q30 20 24 26 M30 10 Q38 20 30 30\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"2\" stroke-linecap=\"round\"/>");
-                      }
-                      client.print("</svg>");
-                      client.print("<div style=\"background:");
-                      client.print(b1 ? "#28a745" : "#dc3545");
-                      client.print("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.253</div>");
-                      client.print("</a></div>");
-
-                      // 3. BRIDGE 2 (192.168.1.254 - Index 10) - Dish facing left <-
-                      bool b2 = deviceOnline[10];
-                      client.print("<div class=\"net-card\"><a href=\"http://192.168.1.254\">");
-                      client.print("<p style=\"margin:2px 0; font-size:13px;\">Bridge 2</p>");
-                      client.print("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\" class=\"");
-                      client.print(b2 ? "" : "err-icon");
-                      client.print("\">");
-                      // Mast & Dish facing left toward Bridge 1
-                      client.print("<line x1=\"36\" y1=\"16\" x2=\"36\" y2=\"38\" stroke=\"#555\" stroke-width=\"3\"/>");
-                      client.print("<path d=\"M36 10 Q24 20 36 30 Z\" fill=\"");
-                      client.print(b2 ? "#28a745" : "#dc3545");
-                      client.print("\"/>");
-                      // Animated beam waves shooting left
-                      if (b2) {
-                        client.print("<path class=\"ok-wave\" d=\"M24 14 Q18 20 24 26 M18 10 Q10 20 18 30\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"2\" stroke-linecap=\"round\"/>");
-                      }
-                      client.print("</svg>");
-                      client.print("<div style=\"background:");
-                      client.print(b2 ? "#28a745" : "#dc3545");
-                      client.print("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.254</div>");
-                      client.print("</a></div>");
-
-                      // 4. ROUTER 2 (192.168.1.2 - Index 1)
-                      bool r2 = deviceOnline[1];
-                      client.print("<div class=\"net-card\"><a href=\"http://192.168.1.2\">");
-                      client.print("<p style=\"margin:2px 0; font-size:13px;\">Router 2</p>");
-                      client.print("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\" class=\"");
-                      client.print(r2 ? "" : "err-icon");
-                      client.print("\">");
-                      client.print("<rect x=\"6\" y=\"24\" width=\"36\" height=\"12\" rx=\"3\" fill=\"");
-                      client.print(r2 ? "#28a745" : "#dc3545");
-                      client.print("\"/>");
-                      client.print("<line x1=\"14\" y1=\"24\" x2=\"14\" y2=\"12\" stroke=\"#555\" stroke-width=\"2.5\"/>");
-                      client.print("<line x1=\"34\" y1=\"24\" x2=\"34\" y2=\"12\" stroke=\"#555\" stroke-width=\"2.5\"/>");
-                      if (r2) {
-                        client.print("<path class=\"ok-wave\" d=\"M18 10 Q24 4 30 10 M15 6 Q24 -2 33 6\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"2\" stroke-linecap=\"round\"/>");
-                      }
-                      client.print("<circle cx=\"13\" cy=\"30\" r=\"2\" fill=\"#fff\"/><circle cx=\"20\" cy=\"30\" r=\"2\" fill=\"#fff\"/>");
-                      client.print("</svg>");
-                      client.print("<div style=\"background:");
-                      client.print(r2 ? "#28a745" : "#dc3545");
-                      client.print("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.2</div>");
-                      client.print("</a></div>");
-
-                      client.print("</div>");
-                    }  // Compilation error: jump to case label
-
-                    /*
-                  // Outer flex row container
-client.print("<div style=\"display:flex; gap:10px; text-align:center;\">");
-
-  // 1. Router 1
-  client.print("<div style=\"width:70px;\">");
-    client.print("<p style=\"margin:4px 0;\">Router 1</p>");
-    client.print("<p style=\"margin:0; background-color:");
-    client.print(deviceOnline[0] ? "green" : "red");
-    client.print("; padding:4px; border-radius:4px;\">");
-    client.print("<a href=\"http://192.168.1.1\" style=\"color:white; text-decoration:none; display:block;\">1.1</a>");
-    client.print("</p>");
-  client.print("</div>");
-
-    // 3. Bridge 1
-  client.print("<div style=\"width:70px;\">");
-    client.print("<p style=\"margin:4px 0;\">Bridge 1</p>");
-    client.print("<p style=\"margin:0; background-color:");
-    client.print(deviceOnline[9] ? "green" : "red");
-    client.print("; padding:4px; border-radius:4px;\">");
-    client.print("<a href=\"http://192.168.1.253\" style=\"color:white; text-decoration:none; display:block;\">1.253</a>");
-    client.print("</p>");
-  client.print("</div>");
-
-  // 4. Bridge 2
-  client.print("<div style=\"width:70px;\">");
-    client.print("<p style=\"margin:4px 0;\">Bridge 2</p>");
-    client.print("<p style=\"margin:0; background-color:");
-    client.print(deviceOnline[10] ? "green" : "red");
-    client.print("; padding:4px; border-radius:4px;\">");
-    client.print("<a href=\"http://192.168.1.254\" style=\"color:white; text-decoration:none; display:block;\">1.254</a>");
-    client.print("</p>");
-  client.print("</div>");
-
-  // 2. Router 2
-  client.print("<div style=\"width:70px;\">");
-    client.print("<p style=\"margin:4px 0;\">Router 2</p>");
-    client.print("<p style=\"margin:0; background-color:");
-    client.print(deviceOnline[1] ? "green" : "red");
-    client.print("; padding:4px; border-radius:4px;\">");
-    client.print("<a href=\"http://192.168.1.2\" style=\"color:white; text-decoration:none; display:block;\">1.2</a>");
-    client.print("</p>");
-  client.print("</div>");
-
-client.print("</div>"); // Close flex row container
-*/
-
-
 
                     break;
                   case 1:  // "WDFailLog" :
@@ -1880,9 +1578,9 @@ boolean connectWifi() {
 
   WiFi.mode(WIFI_STA);
 
-    WiFi.setSleepMode(WIFI_NONE_SLEEP); // lets add this to everything, like the OTA stuff
-      WiFi.setAutoReconnect(true);
-      WiFi.persistent(false); // Prevents wearing out flash on reconnects
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);  // lets add this to everything, like the OTA stuff
+  WiFi.setAutoReconnect(true);
+  WiFi.persistent(false);  // Prevents wearing out flash on reconnects
 
   // Configures static IP address
   if (!WiFi.config(local_IP, gateway, subnet, primaryDNS, secondaryDNS)) {
