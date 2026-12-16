@@ -176,7 +176,7 @@ byte WDLoopTimer = 0;
 byte WDLoopTimerThreshold = 50;  // seconds - was 10seconds, got random triggers from garagedoor
 // Set your Static IP address
 //IPAddress local_IP(192, 168, 1, 60); // final fixed IP address for the watchdog collector (this code)
-IPAddress local_IP(192, 168, 1, 100);  // testing fixed IP address for the watchdog collector (this code)
+IPAddress local_IP(192, 168, 1, 4);  // testing fixed IP address for the watchdog collector (this code)
 IPAddress gateway(192, 168, 1, 1);
 IPAddress subnet(255, 255, 255, 0);
 IPAddress primaryDNS(8, 8, 8, 8);    // Google DNS (crucial for NTP time sync)
