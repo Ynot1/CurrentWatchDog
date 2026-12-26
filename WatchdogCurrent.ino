@@ -28,7 +28,7 @@
 
 //Version History
 
-const String LastUpDated = "15th Dec 2026";
+const String LastUpDated = "17th Dec 2026";
 
 //ALL new & current references here
 
@@ -72,7 +72,7 @@ const int GPIO2 = 2;  // GPIO2 pin - on board LED of some of the ESP-01 variants
 const int PushButtonPin = 3;  // RXD pb not used currently
 
 
-const int NUM_DEVICES = 12;
+const int NUM_DEVICES = 13;
 
 // 1. Declare your individual named IP variables first
 const IPAddress Router1IP(192, 168, 1, 1);          // index 0
@@ -87,6 +87,7 @@ const IPAddress CatFeederIP(192, 168, 1, 12);       // index 8
 const IPAddress Bridge1IP(192, 168, 1, 253);        // index 9
 const IPAddress Bridge2IP(192, 168, 1, 254);        // index 10
 const IPAddress InternetIP(1, 1, 1, 1);             // index 11 (Cloudflare DNS)
+const IPAddress MortageChecker(192, 168, 1, 15);   // index 12 mortgage Checker
 
 // 2. Put the variable names into the array (separated by commas)
 const IPAddress deviceIPs[NUM_DEVICES] = {
@@ -101,7 +102,8 @@ const IPAddress deviceIPs[NUM_DEVICES] = {
   CatFeederIP,
   Bridge1IP,
   Bridge2IP,
-  InternetIP
+  InternetIP,
+  MortageChecker
 };
 
 // Stores the latest online/offline status (defaults to false/red on boot)
@@ -150,10 +152,12 @@ String ID36Color = "Purple";            // Tenant Burglar Alarm offline
 String ID35Color = "SaddleBrown";       // Freezer Alarm offline
 String ID34Color = "Gold";              // Office Alarm offline
 String ID40Color = "Orange";            // 27a security
-String ID32Color = "RoyalBlue";
-String ID31Color = "SlateGrey";
+String ID41Color = "SlateGrey";            // Mortage Checker
+String ID42Color = "RoyalBlue";            // Next Thing
+String ID32Color = "RoyalBlue";        // not iused?
+String ID31Color = "SlateGrey";      // not used?
 
-int VBNumber = 0;  // defines which Virtual Button is triggered by the NotifyAlexa function
+int VBNumber = 0;  // defines which Virtual Button is triggere d by the NotifyAlexa function
 int DSTOffset = 1;
 
 int StackedIndex = 0;
@@ -237,6 +241,12 @@ WiFiServer server(80);
 //unsigned long lastOtaCheck = 0;
 //const unsigned long otaInterval = 50;  // Check for incoming code updates every 50ms
 
+
+
+
+
+
+
 void setup() {
 
 
@@ -246,7 +256,7 @@ void setup() {
   //WiFi.setSleepMode(WIFI_NONE_SLEEP);
 
   Serial.println("void setup starting ");
-  Serial.println("Booting Watchdog  Dec 2026, 2 sec delay...");
+  Serial.println("Booting Watchdog  17th Dec 2026, 2 sec delay...");
   delay(2000);
   Serial.println("flashing LED on GPIO2 to indicate boot...");
   //flash fast a few times to indicate CPU is booting
@@ -404,7 +414,7 @@ if (!res) {
   // Insert reboot time as first event in event table
   WDFailLogArray[27] = (String(currentday) + " / " + String(currentmonth));
   WDFailLogArray[28] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
-  WDFailLogArray[29] = "Restarted";
+  WDFailLogArray[29] = (ESP.getResetReason());
 
   // Rotate WDFailLog towards index 0 each log entry is 3 entries
 
@@ -443,7 +453,7 @@ if (!res) {
   digitalWrite(GPIO2, HIGH);
   Serial.println("end of void setup... Delaying 1 sec...");
   delay(1000);
-}  // void setup
+}  // end void setup
 
 void updatePingStatuses() {
   if (millis() - lastPingTime >= PING_INTERVAL) {
@@ -532,6 +542,13 @@ void loop() {
             //delay (5); // so you can interpet header contents
 
             // tidy up this rotten repetative code
+            if (header.indexOf("Host: WatchDog Endpoint41") >= 0) {
+              WDEntry = 41;
+              ClearWDEntrySlots();
+              FindFreeSlot();  // Finds the first empty slot  in the array - FirstFreeSlot is the index of that slot
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
             if (header.indexOf("Host: WatchDog Endpoint39") >= 0) {
               WDEntry = 39;
               ClearWDEntrySlots();
@@ -643,6 +660,28 @@ void loop() {
             if (header.indexOf("Host: ProxyRequest04") >= 0) {
               ProxyRequestText = "27a Security Alarm Disarm with No Auth key found";
               ProxyRequestID = 4;
+              NotifyAlexaProxy();
+              RotateProxyLogArray();
+
+              ProxyLogArray[57] = (String(currentday) + " / " + String(currentmonth));
+              ProxyLogArray[58] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
+              ProxyLogArray[59] = (String(ProxyRequestText));
+              TwitchLED();
+            }
+            if (header.indexOf("Host: ProxyRequest05") >= 0) {
+              ProxyRequestText = "Mortgage OffSet is sufficent";
+              ProxyRequestID = 5;
+              NotifyAlexaProxy();
+              RotateProxyLogArray();
+
+              ProxyLogArray[57] = (String(currentday) + " / " + String(currentmonth));
+              ProxyLogArray[58] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
+              ProxyLogArray[59] = (String(ProxyRequestText));
+              TwitchLED();
+            }
+           if (header.indexOf("Host: ProxyRequest06") >= 0) {
+              ProxyRequestText = "Mortgage OffSet is TOO LOW";
+              ProxyRequestID = 6;
               NotifyAlexaProxy();
               RotateProxyLogArray();
 
@@ -1070,6 +1109,7 @@ void loop() {
                       printKeyItem(ID35Color, "Freezer Alarm", deviceOnline[4], "8");
                       printKeyItem(ID34Color, "Office Security", deviceOnline[5], "9");
                       printKeyItem(ID40Color, "Home Security", deviceOnline[7], "11");
+                      printKeyItem(ID41Color, "Mortgage Checker", deviceOnline[7], "15");
 
                       client.print("</div>");  // chart
                     }                          // avoids jump to case issue at compile time
@@ -1430,6 +1470,9 @@ void MapColor() {
 
   RectColor = ID0Color;  // default is white
 
+  if (WDResponcesArray[StackedIndex] == 41) {
+    RectColor = ID41Color;
+  }
   if (WDResponcesArray[StackedIndex] == 40) {
     RectColor = ID40Color;
   }
@@ -1513,6 +1556,7 @@ void RotateAndCheckWDArray() {
       WDFailLogArray[WDFailLogArrayIndex] = WDFailLogArray[(WDFailLogArrayIndex + 3)];
 
 
+ 
       if (WDCall == 39) {
         WDEntryText = "Garage Door WD Fail";
       }
@@ -1539,7 +1583,9 @@ void RotateAndCheckWDArray() {
       if (WDCall == 40) {
         WDEntryText = "27A Security Alarm WD Fail";
       }
-
+     if (WDCall == 41) {
+        WDEntryText = "Mortgage Checker WD Fail";
+      }
 
       // put latest entry into 2nd from the top
       // top 3 function as headers
