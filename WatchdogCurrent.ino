@@ -28,7 +28,7 @@
 
 //Version History
 
-const String LastUpDated = "17th Dec 2026";
+const String LastUpDated = "28th Dec 2026";
 
 //ALL new & current references here
 
@@ -129,7 +129,7 @@ boolean connectWifi();
 
 int WDResponcesArray[25];   // only 23 visible, 24 used as zero placeholder
 String WDFailLogArray[34];  // 10 events each containing Date [0], Time[1], FailedDeviceID [2]. last 3 entries (30,31,32) are headers
-String ProxyLogArray[64];   // 20 events each containing Date [0], Time[1], Proxt [2]. last 3 entries (60,61,62) are headers
+String ProxyLogArray[64];   // 20 events each containing Date [0], Time[1], ProxyText [2]. last 3 entries (60,61,62) are headers
 String LastRebootDate;
 String LastRebootTime;
 float UpTimeDays = 0;
@@ -416,13 +416,20 @@ if (!res) {
   WDFailLogArray[28] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
   WDFailLogArray[29] = (ESP.getResetReason());
 
-  // Rotate WDFailLog towards index 0 each log entry is 3 entries
+ // Insert heap measurement
+RotateFailLogArray(); 
 
-  for (WDFailLogArrayIndex = 0; WDFailLogArrayIndex < 30; WDFailLogArrayIndex = WDFailLogArrayIndex + 1) {
+  WDFailLogArray[27] = (String(currentday) + " / " + String(currentmonth));
+  WDFailLogArray[28] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
+  WDFailLogArray[29] = ("Heap = " + (String(ESP.getFreeHeap())+ " bytes"));
 
-    WDFailLogArray[WDFailLogArrayIndex] = WDFailLogArray[(WDFailLogArrayIndex + 3)];
-  }
+    // Insert heap measurement
+  RotateFailLogArray(); 
+  WDFailLogArray[27] = (String(currentday) + " / " + String(currentmonth));
+  WDFailLogArray[28] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
+WDFailLogArray[29] = ("HeapFragmentation = " + (String(ESP.getHeapFragmentation())+ " %"));
 
+ 
 
   // Populate " - " in all Proxy log slots
 
@@ -1445,6 +1452,21 @@ void loop() {
       currentminutes = 0;
       currenthours = currenthours + 1;
       UpTimeDays = UpTimeDays + 0.0417;  // (1/24)
+  // Insert heap measurement
+  RotateFailLogArray(); 
+  WDFailLogArray[27] = (String(currentday) + " / " + String(currentmonth));
+  WDFailLogArray[28] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
+WDFailLogArray[29] = ("Heap = " + (String(ESP.getFreeHeap())+ " bytes"));
+
+  // Insert heap measurement
+  RotateFailLogArray(); 
+  WDFailLogArray[27] = (String(currentday) + " / " + String(currentmonth));
+  WDFailLogArray[28] = (String(currenthours) + ":" + String(currentminutes) + ":" + String(currentseconds));
+WDFailLogArray[29] = ("HeapFragmentation = " + (String(ESP.getHeapFragmentation())+ " %"));
+
+
+
+
                                          //Serial.println("UpTimeDays =  " + String(UpTimeDays) );
     }
     if (currenthours >= 24) {
@@ -1606,6 +1628,16 @@ void RotateProxyLogArray() {
   for (ProxyLogArrayIndex = 0; ProxyLogArrayIndex < 64; ProxyLogArrayIndex = ProxyLogArrayIndex + 1) {
 
     ProxyLogArray[ProxyLogArrayIndex] = ProxyLogArray[(ProxyLogArrayIndex + 3)];
+  }
+}
+
+void RotateFailLogArray() {
+
+  // Rotate WDFailLog towards index 0 each log entry is 3 entries
+
+  for (WDFailLogArrayIndex = 0; WDFailLogArrayIndex < 30; WDFailLogArrayIndex = WDFailLogArrayIndex + 1) {
+
+    WDFailLogArray[WDFailLogArrayIndex] = WDFailLogArray[(WDFailLogArrayIndex + 3)];
   }
 }
 
