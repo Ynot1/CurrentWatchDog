@@ -21,8 +21,8 @@ const String access_code = STACODE;
 // LittleFS log configuration
 const char* FAIL_LOG_FILE = "/wdfaillog.csv";
 const char* PROXY_LOG_FILE = "/proxylog.csv";
-const int MAX_FAIL_EVENTS = 50;
-const int MAX_PROXY_EVENTS = 60;
+const int MAX_FAIL_EVENTS = 1000;
+const int MAX_PROXY_EVENTS = 1000;
 
 // Hardware pins (ESP32-C3 SuperMini)
 const int LED_PIN = 8;        // Onboard blue LED on ESP32-C3 SuperMini (active LOW)
@@ -124,7 +124,7 @@ byte WDLoopTimer = 0;
 byte WDLoopTimerThreshold = 50;  // Seconds
 
 // Static IP configuration
-IPAddress local_IP(192, 168, 1, 3);  // Fixed IP for watchdog collector is .4, 3 for testing
+IPAddress local_IP(192, 168, 1, 4);  // Fixed IP for watchdog collector is .4, 3 for testing
 IPAddress gateway(192, 168, 1, 1);
 IPAddress subnet(255, 255, 255, 0);
 IPAddress primaryDNS(8, 8, 8, 8);    // Google DNS for NTP sync
@@ -165,6 +165,7 @@ void appendLogEvent(const char* filename, const char* eventText, int maxEvents);
 void streamLogToClient(WiFiClient& webClient, const char* filename, const char* eventHeader);
 bool lastThreeFailsWereRouterResets();
 const char* getEsp32ResetReasonText();
+void streamCsvDownload(WiFiClient& webClient, const char* filename, const char* downloadName, const char* csvHeader);
 
 // Returns human-readable reset reason for ESP32-C3
 const char* getEsp32ResetReasonText() {
@@ -212,7 +213,7 @@ void appendLogEvent(const char* filename, const char* eventText, int maxEvents) 
     if (rf.read() == '\n') lineCount++;
   }
 
-  if (lineCount > maxEvents + 5) {
+  if (lineCount > maxEvents + 50) {
     rf.seek(0);
     int linesToSkip = lineCount - maxEvents;
     int skipped = 0;
@@ -240,6 +241,7 @@ void appendLogEvent(const char* filename, const char* eventText, int maxEvents) 
 //start chunk3
 
 // Streams LittleFS CSV log lines in reverse order (newest at top) in a vertically aligned table
+// Streams LittleFS CSV log lines in reverse order (newest at top) in a vertically aligned table
 void streamLogToClient(WiFiClient& webClient, const char* filename, const char* eventHeader) {
   webClient.println(F("<table style=\"margin:14px auto; border-collapse:collapse; text-align:left; font-size:15px;\">"));
   webClient.println(F("<thead><tr style=\"border-bottom:2px solid #444;\">"));
@@ -257,10 +259,15 @@ void streamLogToClient(WiFiClient& webClient, const char* filename, const char* 
     return;
   }
 
-  const int MAX_OFFSETS = 80;
-  uint32_t offsets[MAX_OFFSETS];
-  int count = 0;
+  const int MAX_OFFSETS = 1060;
+  uint32_t* offsets = (uint32_t*)malloc(MAX_OFFSETS * sizeof(uint32_t));
+  if (!offsets) {
+    webClient.println(F("<tr><td colspan=\"3\">Memory allocation error</td></tr></tbody></table>"));
+    f.close();
+    return;
+  }
 
+  int count = 0;
   offsets[count++] = 0;
   while (f.available() && count < MAX_OFFSETS) {
     if (f.read() == '\n') {
@@ -301,9 +308,34 @@ void streamLogToClient(WiFiClient& webClient, const char* filename, const char* 
     }
   }
 
+  free(offsets);
   webClient.println(F("</tbody></table>"));
   f.close();
 }  // end streamLogToClient
+
+// Streams a LittleFS CSV log file as a browser download attachment
+void streamCsvDownload(WiFiClient& webClient, const char* filename, const char* downloadName, const char* csvHeader) {
+  webClient.println(F("HTTP/1.1 200 OK"));
+  webClient.println(F("Content-Type: text/csv"));
+  webClient.print(F("Content-Disposition: attachment; filename=\""));
+  webClient.print(downloadName);
+  webClient.println(F("\""));
+  webClient.println(F("Connection: close"));
+  webClient.println();
+  webClient.println(csvHeader);
+
+  File f = LittleFS.open(filename, FILE_READ);
+  if (f) {
+    uint8_t buf[256];
+    while (f.available()) {
+      size_t len = f.read(buf, sizeof(buf));
+      webClient.write(buf, len);
+    }
+    f.close();
+  }
+  webClient.println();
+}  // end streamCsvDownload
+
 
 
 // Helper: converts "DD / MM" and "HH:MM:SS" into approximate minutes since start of year
@@ -315,6 +347,7 @@ long timestampToMinutes(const char* dateStr, const char* timeStr) {
   return ((long)m * 44640L) + ((long)d * 1440L) + ((long)hr * 60L) + mn;
 }  // end timestampToMinutes
 
+
 // Checks if 3 edge-router ping resets occurred within the last 15 minutes
 bool lastThreeFailsWereRouterResets() {
   File f = LittleFS.open(FAIL_LOG_FILE, FILE_READ);
@@ -323,13 +356,20 @@ bool lastThreeFailsWereRouterResets() {
     return false;
   }
 
-  uint32_t offsets[80];
-  int count = 0;
-  offsets[count++] = 0;
-  while (f.available() && count < 80) {
+  const int RING_SIZE = 30;
+  uint32_t ringOffsets[RING_SIZE];
+  int totalLines = 0;
+
+  ringOffsets[totalLines % RING_SIZE] = 0;
+  totalLines++;
+
+  while (f.available()) {
     if (f.read() == '\n') {
       uint32_t pos = f.position();
-      if (pos < f.size()) offsets[count++] = pos;
+      if (pos < f.size()) {
+        ringOffsets[totalLines % RING_SIZE] = pos;
+        totalLines++;
+      }
     }
   }
 
@@ -338,9 +378,11 @@ bool lastThreeFailsWereRouterResets() {
   int significantEventsChecked = 0;
   char lineBuf[120];
 
-  // Walk newest-to-oldest, skipping routine info lines
-  for (int i = count - 1; i >= 0 && significantEventsChecked < 3; i--) {
-    f.seek(offsets[i]);
+  int startIdx = totalLines - 1;
+  int endIdx = (totalLines > RING_SIZE) ? (totalLines - RING_SIZE) : 0;
+
+  for (int i = startIdx; i >= endIdx && significantEventsChecked < 3; i--) {
+    f.seek(ringOffsets[i % RING_SIZE]);
     size_t len = f.readBytesUntil('\n', lineBuf, sizeof(lineBuf) - 1);
     lineBuf[len] = '\0';
     if (strlen(lineBuf) == 0) continue;
@@ -355,7 +397,6 @@ bool lastThreeFailsWereRouterResets() {
 
     significantEventsChecked++;
     if (strstr(lineBuf, ROUTER_RESET_TAG) != nullptr) {
-      // Parse CSV date & time columns to verify this reset was within the last 15 minutes
       char* firstComma = strchr(lineBuf, ',');
       char* secondComma = firstComma ? strchr(firstComma + 1, ',') : nullptr;
       if (firstComma && secondComma) {
@@ -363,10 +404,7 @@ bool lastThreeFailsWereRouterResets() {
         *secondComma = '\0';
         long eventMins = timestampToMinutes(lineBuf, firstComma + 1);
         long ageMins = (nowMins > 0 && eventMins > 0) ? (nowMins - eventMins) : 0;
-
-        // Handle year rollover (Dec -> Jan) cleanly
         if (ageMins < -500000L) ageMins += 535680L;
-
         if (ageMins >= 0 && ageMins <= 15) {
           recentRouterResets++;
         }
@@ -377,6 +415,7 @@ bool lastThreeFailsWereRouterResets() {
   f.close();
   return (recentRouterResets >= 3);
 }  // end lastThreeFailsWereRouterResets
+
 
 
 
@@ -610,10 +649,21 @@ void loop() {
         }
         if (c == '\n') {
           if (currentLine.length() == 0) {
+            // Handle CSV file download requests before sending standard HTML headers
+            if (header.indexOf("GET /wdfaillog.csv") >= 0) {
+              streamCsvDownload(client, FAIL_LOG_FILE, "wdfaillog.csv", "Date,Time,Event");
+              break;
+            }
+            if (header.indexOf("GET /proxylog.csv") >= 0) {
+              streamCsvDownload(client, PROXY_LOG_FILE, "proxylog.csv", "Date,Time,Event Info");
+              break;
+            }
+
             client.println(F("HTTP/1.1 200 OK"));
             client.println(F("Content-type:text/html"));
             client.println(F("Connection: close"));
             client.println();
+
             Serial.println("the original last header was");
             Serial.println(header);
 
@@ -875,8 +925,9 @@ void loop() {
 
                       client.println("<p>Last Restart was " + LastRebootTime + " on " + LastRebootDate + " which was " + String(UpTimeDays) + " days ago</p>");
 
-                      // Top Navigation Buttons
-                      client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a></p>"));
+
+// Top Navigation & CSV Download Buttons
+client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a> <a href=\"/wdfaillog.csv\"><button class=\"buttonsmall\">Download .CSV</button></a></p>"));
 
                       streamLogToClient(client, FAIL_LOG_FILE, "Event");
 
@@ -895,8 +946,9 @@ void loop() {
                       snprintf(dtBuf, sizeof(dtBuf), "%02d:%02d:%02d", currenthours, currentminutes, currentseconds);
                       client.println("<p>Current Time is " + String(dtBuf) + "</p>");
 
-                      // Top Navigation Buttons
-                      client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a></p>"));
+                      
+// Top Navigation & CSV Download Buttons
+client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a> <a href=\"/proxylog.csv\"><button class=\"buttonsmall\">Download .CSV</button></a></p>"));
 
                       streamLogToClient(client, PROXY_LOG_FILE, "Event Info");
 
