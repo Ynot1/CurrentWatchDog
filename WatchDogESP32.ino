@@ -238,15 +238,21 @@ void appendLogEvent(const char* filename, const char* eventText, int maxEvents) 
 }  // end appendLogEvent
 //end chunk2
 //start chunk3
-// Streams LittleFS CSV log lines in reverse order (newest at top) directly to client
+
+// Streams LittleFS CSV log lines in reverse order (newest at top) in a vertically aligned table
 void streamLogToClient(WiFiClient& webClient, const char* filename, const char* eventHeader) {
-  webClient.print(F("<p><strong>Date &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Time &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; "));
+  webClient.println(F("<table style=\"margin:14px auto; border-collapse:collapse; text-align:left; font-size:15px;\">"));
+  webClient.println(F("<thead><tr style=\"border-bottom:2px solid #444;\">"));
+  webClient.println(F("<th style=\"padding:6px 14px; text-align:center; white-space:nowrap;\">Date</th>"));
+  webClient.println(F("<th style=\"padding:6px 14px; text-align:center; white-space:nowrap;\">Time</th>"));
+  webClient.print(F("<th style=\"padding:6px 14px; text-align:left;\">"));
   webClient.print(eventHeader);
-  webClient.println(F("</strong></p>"));
+  webClient.println(F("</th></tr></thead><tbody>"));
 
   File f = LittleFS.open(filename, FILE_READ);
   if (!f || f.size() == 0) {
-    webClient.println(F("<p> - &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; - &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; No events logged yet</p>"));
+    webClient.println(F("<tr><td style=\"padding:6px 14px; text-align:center;\">-</td><td style=\"padding:6px 14px; text-align:center;\">-</td><td style=\"padding:6px 14px;\">No events logged yet</td></tr>"));
+    webClient.println(F("</tbody></table>"));
     if (f) f.close();
     return;
   }
@@ -281,23 +287,35 @@ void streamLogToClient(WiFiClient& webClient, const char* filename, const char* 
     if (firstComma && secondComma) {
       *firstComma = '\0';
       *secondComma = '\0';
-      webClient.print(F("<p>"));
+      webClient.print(F("<tr style=\"border-bottom:1px solid #e0e0e0;\"><td style=\"padding:5px 14px; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums;\">"));
       webClient.print(lineBuf);
-      webClient.print(F(" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; "));
+      webClient.print(F("</td><td style=\"padding:5px 14px; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums;\">"));
       webClient.print(firstComma + 1);
-      webClient.print(F(" &nbsp;&nbsp;&nbsp; "));
+      webClient.print(F("</td><td style=\"padding:5px 14px; text-align:left;\">"));
       webClient.print(secondComma + 1);
-      webClient.println(F("</p>"));
+      webClient.println(F("</td></tr>"));
     } else {
-      webClient.print(F("<p>"));
+      webClient.print(F("<tr><td colspan=\"3\" style=\"padding:5px 14px;\">"));
       webClient.print(lineBuf);
-      webClient.println(F("</p>"));
+      webClient.println(F("</td></tr>"));
     }
   }
+
+  webClient.println(F("</tbody></table>"));
   f.close();
 }  // end streamLogToClient
 
-// Checks if the last 3 non-routine failure events were edge-router ping resets
+
+// Helper: converts "DD / MM" and "HH:MM:SS" into approximate minutes since start of year
+long timestampToMinutes(const char* dateStr, const char* timeStr) {
+  int d = 0, m = 0, hr = 0, mn = 0, sc = 0;
+  if (sscanf(dateStr, "%d / %d", &d, &m) != 2) return -1;
+  if (sscanf(timeStr, "%d:%d:%d", &hr, &mn, &sc) != 3) return -1;
+  if (m <= 0 || d <= 0) return -1;
+  return ((long)m * 44640L) + ((long)d * 1440L) + ((long)hr * 60L) + mn;
+}  // end timestampToMinutes
+
+// Checks if 3 edge-router ping resets occurred within the last 15 minutes
 bool lastThreeFailsWereRouterResets() {
   File f = LittleFS.open(FAIL_LOG_FILE, FILE_READ);
   if (!f || f.size() == 0) {
@@ -315,34 +333,51 @@ bool lastThreeFailsWereRouterResets() {
     }
   }
 
-  int routerResetsFound = 0;
+  long nowMins = ((long)currentmonth * 44640L) + ((long)currentday * 1440L) + ((long)currenthours * 60L) + currentminutes;
+  int recentRouterResets = 0;
   int significantEventsChecked = 0;
   char lineBuf[120];
 
-  // Walk newest-to-oldest, skipping routine boot/heap/clock info lines
+  // Walk newest-to-oldest, skipping routine info lines
   for (int i = count - 1; i >= 0 && significantEventsChecked < 3; i--) {
     f.seek(offsets[i]);
     size_t len = f.readBytesUntil('\n', lineBuf, sizeof(lineBuf) - 1);
     lineBuf[len] = '\0';
     if (strlen(lineBuf) == 0) continue;
 
-    // Skip routine informational entries so they never mask consecutive resets
     if (strstr(lineBuf, "Software Restart") != nullptr ||
         strstr(lineBuf, "Boot Heap =") != nullptr ||
         strstr(lineBuf, "Heap =") != nullptr ||
-        strstr(lineBuf, "Late SNTP") != nullptr) {
+        strstr(lineBuf, "Late SNTP") != nullptr ||
+        strstr(lineBuf, "WiFi Reconnected") != nullptr) {
       continue;
     }
 
     significantEventsChecked++;
     if (strstr(lineBuf, ROUTER_RESET_TAG) != nullptr) {
-      routerResetsFound++;
+      // Parse CSV date & time columns to verify this reset was within the last 15 minutes
+      char* firstComma = strchr(lineBuf, ',');
+      char* secondComma = firstComma ? strchr(firstComma + 1, ',') : nullptr;
+      if (firstComma && secondComma) {
+        *firstComma = '\0';
+        *secondComma = '\0';
+        long eventMins = timestampToMinutes(lineBuf, firstComma + 1);
+        long ageMins = (nowMins > 0 && eventMins > 0) ? (nowMins - eventMins) : 0;
+
+        // Handle year rollover (Dec -> Jan) cleanly
+        if (ageMins < -500000L) ageMins += 535680L;
+
+        if (ageMins >= 0 && ageMins <= 15) {
+          recentRouterResets++;
+        }
+      }
     }
   }
 
   f.close();
-  return (significantEventsChecked == 3 && routerResetsFound == 3);
+  return (recentRouterResets >= 3);
 }  // end lastThreeFailsWereRouterResets
+
 
 
 //start chunk4
@@ -529,10 +564,18 @@ void loop() {
 
 
   if (WiFi.status() != WL_CONNECTED) {
+    unsigned long wifiDropStart = millis();
+    Serial.println("WiFi connection lost - attempting reconnect...");
     delay(10);
-    connectWifi();
+    if (connectWifi()) {
+      unsigned long downSecs = (millis() - wifiDropStart) / 1000;
+      char wifiLogBuf[72];
+      snprintf(wifiLogBuf, sizeof(wifiLogBuf), "WiFi Reconnected (was offline %lu s)", downSecs);
+      appendLogEvent(FAIL_LOG_FILE, wifiLogBuf, MAX_FAIL_EVENTS);
+    }
     return;
   }
+
 
   // Read local push button (active LOW with INPUT_PULLUP) and log events to ProxyLog
   PushButtonState = digitalRead(PushButtonPin);
