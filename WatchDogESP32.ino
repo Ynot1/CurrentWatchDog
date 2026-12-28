@@ -2,6 +2,7 @@
 // Fixed IP: 192.168.1.4 | Persistent LittleFS Logging | Self-Healing Router Watchdog
 
 #include <time.h>
+#include <esp_sntp.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <ping/ping_sock.h>
@@ -71,7 +72,7 @@ bool deviceOnline[NUM_DEVICES] = { false };  // Latest online/offline ping statu
 // Background pinging & edge router self-healing variables
 unsigned long lastPingTime = 0;
 int currentDeviceIndex = 0;
-const unsigned long PING_INTERVAL = 2000;  // Ping 1 device every 2 seconds
+const unsigned long PING_INTERVAL = 3000;  // Ping 1 device every 3 seconds
 int edgeRouterFailCount = 0;
 const int EDGE_ROUTER_FAIL_LIMIT = 3;      // 3 consecutive failed pings trigger reset check
 bool bootLoopGuardTripped = false;         // Prevents repeated resets during prolonged outage
@@ -153,7 +154,7 @@ String RectColor = "Black";
 
 // Forward declarations
 boolean connectWifi();
-void SetTime();
+void SetTime(bool logSlip = false);
 void MapColor();
 void FindFreeSlot();
 void ClearWDEntrySlots();
@@ -391,9 +392,12 @@ bool lastThreeFailsWereRouterResets() {
         strstr(lineBuf, "Boot Heap =") != nullptr ||
         strstr(lineBuf, "Heap =") != nullptr ||
         strstr(lineBuf, "Late SNTP") != nullptr ||
-        strstr(lineBuf, "WiFi Reconnected") != nullptr) {
+        strstr(lineBuf, "WiFi Reconnected") != nullptr ||
+        strstr(lineBuf, "SNTP Sync Failed") != nullptr ||
+        strstr(lineBuf, "Boot-Loop Guard") != nullptr) {
       continue;
     }
+
 
     significantEventsChecked++;
     if (strstr(lineBuf, ROUTER_RESET_TAG) != nullptr) {
@@ -541,7 +545,7 @@ void updatePingStatuses() {
     lastPingTime = millis();
 
     // Ping only the current device in the queue (tender 1-packet ping)
-    bool pingSuccess = pingSingleHost(deviceIPs[currentDeviceIndex], 800);
+    bool pingSuccess = pingSingleHost(deviceIPs[currentDeviceIndex], 1500);
     deviceOnline[currentDeviceIndex] = pingSuccess;
 
     // Monitor Edge Router (Router1IP at index 0) for self-healing reset
@@ -585,7 +589,7 @@ void updatePingStatuses() {
 
 //start chunk5
 void loop() {
-  updatePingStatuses();  // Runs in the background
+  //updatePingStatuses();  // Runs in the background
 
     updatePingStatuses();  // Runs in the background
 
@@ -1102,7 +1106,9 @@ boolean connectWifi() {
     Serial.println("STA Failed to configure");
   }
 
-  WiFi.begin(RunTimessid.c_str(), RunTimepassword.c_str());
+    WiFi.begin(RunTimessid.c_str(), RunTimepassword.c_str());
+  WiFi.setTxPower(WIFI_POWER_15dBm);  // Prevents RF self-interference & packet loss on C3 SuperMini
+
   Serial.println("");
   Serial.println("Connecting to WiFi Network");
   Serial.println(RunTimessid);
@@ -1197,36 +1203,79 @@ void NotifyAlexaProxy(byte reqID) {
   }
 }  // end NotifyAlexaProxy
 
-void SetTime() {
-  Serial.println("trying to synch clock...");
+volatile bool ntpSyncDone = false;
+
+void onNtpSyncCallback(struct timeval* tv) {
+  ntpSyncDone = true;
+}  // end onNtpSyncCallback
+
+void SetTime(bool logSlip) {
+
+  Serial.println("trying to synch clock (up to 30s)...");
   Serial.println("Setting time using SNTP with automatic NZST/NZDT rules");
 
-  // POSIX TZ string for New Zealand: NZST (UTC+12), NZDT (UTC+13),
-  // starts last Sunday in September at 02:00, ends first Sunday in April at 03:00
+  // Capture old clock reading before SNTP adjusts it
+  struct tm oldTime;
+  bool hadOldTime = getLocalTime(&oldTime, 0);
+  time_t beforeEpoch = hadOldTime ? mktime(&oldTime) : 0;
+
+  ntpSyncDone = false;
+  esp_sntp_set_time_sync_notification_cb(onNtpSyncCallback);
   configTzTime("NZST-12NZDT,M9.5.0,M4.1.0/3", "pool.ntp.org", "time.nist.gov");
 
-  struct tm timeinfo;
+  // Wait up to 30 seconds (60 x 500ms) for atomic SNTP sync callback
   int retry = 0;
-  while (!getLocalTime(&timeinfo, 500) && retry < 20) {
+  while (!ntpSyncDone && retry < 60) {
+    delay(500);
     Serial.print(".");
     retry++;
   }
   Serial.println("");
 
-  if (retry < 20) {
+  struct tm timeinfo;
+  bool gotClock = getLocalTime(&timeinfo, 100);
+  bool clockValid = gotClock && (timeinfo.tm_year >= (2025 - 1900));
+
+  if (ntpSyncDone && clockValid) {
+    time_t afterEpoch = mktime(&timeinfo);
     currentseconds = timeinfo.tm_sec;
     currentminutes = timeinfo.tm_min;
     currenthours = timeinfo.tm_hour;
     currentday = timeinfo.tm_mday;
-    currentmonth = timeinfo.tm_mon + 1;  // tm_mon is 0-11
+    currentmonth = timeinfo.tm_mon + 1;
     SetTimeWasSuccesfull = true;
 
-    Serial.printf("Clock synced: %02ld/%02ld %02d:%02d:%02d\n",
+    Serial.printf("Clock synced via NTP: %02ld/%02ld %02d:%02d:%02d\n",
                   currentday, currentmonth, currenthours, currentminutes, currentseconds);
+
+    if (logSlip && hadOldTime && beforeEpoch > 1700000000) {
+      long rawDiff = (long)(afterEpoch - beforeEpoch);
+      char slipBuf[72];
+      snprintf(slipBuf, sizeof(slipBuf), "Midnight RTC Resync: slip corrected = %+ld sec", rawDiff);
+      appendLogEvent(FAIL_LOG_FILE, slipBuf, MAX_FAIL_EVENTS);
+    }
+  } else if (clockValid) {
+    // NTP failed after 30s, but hardware RTC survived reboot and still holds valid date/time
+    currentseconds = timeinfo.tm_sec;
+    currentminutes = timeinfo.tm_min;
+    currenthours = timeinfo.tm_hour;
+    currentday = timeinfo.tm_mday;
+    currentmonth = timeinfo.tm_mon + 1;
+    SetTimeWasSuccesfull = false;  // Allows automatic retry once 1.1.1.1 pings back
+
+    Serial.printf("SNTP timed out after 30s - retaining hardware RTC: %02ld/%02ld %02d:%02d:%02d\n",
+                  currentday, currentmonth, currenthours, currentminutes, currentseconds);
+    appendLogEvent(FAIL_LOG_FILE, "SNTP Sync Failed (30s timeout) - Using Retained Hardware RTC", MAX_FAIL_EVENTS);
   } else {
-    Serial.println("SNTP clock sync timed out - retaining previous clock!");
+    // Cold boot with no internet and no valid hardware RTC yet
+    SetTimeWasSuccesfull = false;
+    Serial.println("SNTP timed out after 30s - no valid hardware RTC yet.");
+    appendLogEvent(FAIL_LOG_FILE, "SNTP Sync Failed (30s timeout) - No Valid RTC, Awaiting WAN", MAX_FAIL_EVENTS);
   }
 }  // end SetTime
+
+
+
 
 
 
