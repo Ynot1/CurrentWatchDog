@@ -74,8 +74,8 @@ unsigned long lastPingTime = 0;
 int currentDeviceIndex = 0;
 const unsigned long PING_INTERVAL = 3000;  // Ping 1 device every 3 seconds
 int edgeRouterFailCount = 0;
-const int EDGE_ROUTER_FAIL_LIMIT = 3;      // 3 consecutive failed pings trigger reset check
-bool bootLoopGuardTripped = false;         // Prevents repeated resets during prolonged outage
+const int EDGE_ROUTER_FAIL_LIMIT = 3;  // 3 consecutive failed pings trigger reset check
+bool bootLoopGuardTripped = false;     // Prevents repeated resets during prolonged outage
 const char* ROUTER_RESET_TAG = "Edge Router Unreachable - Forcing Reset";
 
 // Watchdog check-in array (kept in RAM due to 30s update frequency)
@@ -171,17 +171,17 @@ void streamCsvDownload(WiFiClient& webClient, const char* filename, const char* 
 // Returns human-readable reset reason for ESP32-C3
 const char* getEsp32ResetReasonText() {
   switch (esp_reset_reason()) {
-    case ESP_RST_POWERON:   return "Power-On Reset";
-    case ESP_RST_EXT:       return "External Pin Reset";
-    case ESP_RST_SW:        return "Software Restart, possibly OTA update";
-    case ESP_RST_PANIC:     return "Exception / Panic Reset";
-    case ESP_RST_INT_WDT:   return "Interrupt Watchdog Reset";
-    case ESP_RST_TASK_WDT:  return "Task Watchdog Reset";
-    case ESP_RST_WDT:       return "Other Watchdog Reset";
+    case ESP_RST_POWERON: return "Power-On Reset";
+    case ESP_RST_EXT: return "External Pin Reset";
+    case ESP_RST_SW: return "Software Restart, possibly OTA update";
+    case ESP_RST_PANIC: return "Exception / Panic Reset";
+    case ESP_RST_INT_WDT: return "Interrupt Watchdog Reset";
+    case ESP_RST_TASK_WDT: return "Task Watchdog Reset";
+    case ESP_RST_WDT: return "Other Watchdog Reset";
     case ESP_RST_DEEPSLEEP: return "Deep Sleep Wake";
-    case ESP_RST_BROWNOUT:  return "Brownout Voltage Reset";
-    case ESP_RST_SDIO:      return "SDIO Reset";
-    default:                return "Unknown Reset";
+    case ESP_RST_BROWNOUT: return "Brownout Voltage Reset";
+    case ESP_RST_SDIO: return "SDIO Reset";
+    default: return "Unknown Reset";
   }
 }  // end getEsp32ResetReasonText
 
@@ -388,15 +388,7 @@ bool lastThreeFailsWereRouterResets() {
     lineBuf[len] = '\0';
     if (strlen(lineBuf) == 0) continue;
 
-    if (strstr(lineBuf, "Software Restart") != nullptr ||
-        strstr(lineBuf, "Boot Heap =") != nullptr ||
-        strstr(lineBuf, "Heap:") != nullptr ||
-        strstr(lineBuf, "Heap =") != nullptr ||
-        strstr(lineBuf, "Late SNTP") != nullptr ||
-        strstr(lineBuf, "WiFi Reconnected") != nullptr ||
-        strstr(lineBuf, "Boot-Loop Guard") != nullptr ||
-        strstr(lineBuf, "SNTP Sync Failed") != nullptr ||
-        strstr(lineBuf, "RTC Resync") != nullptr) {
+    if (strstr(lineBuf, "Software Restart") != nullptr || strstr(lineBuf, "Boot Heap =") != nullptr || strstr(lineBuf, "Heap:") != nullptr || strstr(lineBuf, "Heap =") != nullptr || strstr(lineBuf, "Late SNTP") != nullptr || strstr(lineBuf, "WiFi Reconnected") != nullptr || strstr(lineBuf, "Boot-Loop Guard") != nullptr || strstr(lineBuf, "SNTP Sync Failed") != nullptr || strstr(lineBuf, "RTC Resync") != nullptr) {
       continue;
     }
 
@@ -433,7 +425,7 @@ void setup() {
   pinMode(PushButtonPin, INPUT_PULLUP);
 
   Serial.begin(115200);
-    delay(2000);
+  delay(2000);
   Serial.println("void setup starting ");
   Serial.println("Booting Watchdog ESP32-C3, 2 sec delay...");
   delay(2000);
@@ -490,7 +482,7 @@ void setup() {
   // Persist boot reason and initial heap health to LittleFS
   appendLogEvent(FAIL_LOG_FILE, getEsp32ResetReasonText(), MAX_FAIL_EVENTS);
 
-/*
+  /*
   char heapLogBuf[80];
   snprintf(heapLogBuf, sizeof(heapLogBuf), "Boot Heap = %u B (MaxBlock = %u B)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   appendLogEvent(FAIL_LOG_FILE, heapLogBuf, MAX_FAIL_EVENTS);
@@ -596,7 +588,7 @@ void updatePingStatuses() {
 void loop() {
   //updatePingStatuses();  // Runs in the background
 
-    updatePingStatuses();  // Runs in the background
+  updatePingStatuses();  // Runs in the background
 
   // Auto-sync RTC as soon as internet (1.1.1.1) recovers after a cold-boot outage
   if (!SetTimeWasSuccesfull && deviceOnline[11]) {
@@ -677,17 +669,83 @@ void loop() {
             Serial.println(header);
 
             // WatchDog Endpoint Check-Ins
-            if (header.indexOf("Host: WatchDog Endpoint41") >= 0) { WDEntry = 41; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint39") >= 0) { WDEntry = 39; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint38") >= 0) { WDEntry = 38; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint37") >= 0) { WDEntry = 37; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint36") >= 0) { WDEntry = 36; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint35") >= 0) { WDEntry = 35; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint34") >= 0) { WDEntry = 34; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint40") >= 0) { WDEntry = 40; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint32") >= 0) { WDEntry = 32; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint31") >= 0) { WDEntry = 31; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
-            if (header.indexOf("Host: WatchDog Endpoint30\r") >= 0) { WDEntry = 30; ClearWDEntrySlots(); FindFreeSlot(); WDResponcesArray[FirstFreeSlot] = WDEntry; TwitchLED(); }
+            if (header.indexOf("Host: WatchDog Endpoint41") >= 0) {
+              WDEntry = 41;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint39") >= 0) {
+              WDEntry = 39;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint38") >= 0) {
+              WDEntry = 38;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint37") >= 0) {
+              WDEntry = 37;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint36") >= 0) {
+              WDEntry = 36;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint35") >= 0) {
+              WDEntry = 35;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint34") >= 0) {
+              WDEntry = 34;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint40") >= 0) {
+              WDEntry = 40;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint32") >= 0) {
+              WDEntry = 32;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint31") >= 0) {
+              WDEntry = 31;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
+            if (header.indexOf("Host: WatchDog Endpoint30\r") >= 0) {
+              WDEntry = 30;
+              ClearWDEntrySlots();
+              FindFreeSlot();
+              WDResponcesArray[FirstFreeSlot] = WDEntry;
+              TwitchLED();
+            }
 
             // Proxy Requests (logged to LittleFS and queued for Alexa Virtual Buttons)
             auto handleProxyEvent = [&](byte id, const char* desc) {
@@ -725,10 +783,26 @@ void loop() {
             if (header.indexOf("Host: ProxyRequest33") >= 0) handleProxyEvent(33, "Office Alarm Sounding!");
 
             // Web navigation and control routes
-            if (header.indexOf("GET /WatchDog") >= 0) { WebPageMode = 2; PageMode = 0; TwitchLED(); }
-            if (header.indexOf("GET /WDFailLog") >= 0) { WebPageMode = 2; PageMode = 1; TwitchLED(); }
-            if (header.indexOf("GET /ProxyLog") >= 0) { WebPageMode = 2; PageMode = 2; TwitchLED(); }
-            if (header.indexOf("GET /ProxyLog2") >= 0) { WebPageMode = 2; PageMode = 3; TwitchLED(); }
+            if (header.indexOf("GET /WatchDog") >= 0) {
+              WebPageMode = 2;
+              PageMode = 0;
+              TwitchLED();
+            }
+            if (header.indexOf("GET /WDFailLog") >= 0) {
+              WebPageMode = 2;
+              PageMode = 1;
+              TwitchLED();
+            }
+            if (header.indexOf("GET /ProxyLog") >= 0) {
+              WebPageMode = 2;
+              PageMode = 2;
+              TwitchLED();
+            }
+            if (header.indexOf("GET /ProxyLog2") >= 0) {
+              WebPageMode = 2;
+              PageMode = 3;
+              TwitchLED();
+            }
             if (header.indexOf("GET /MuteFailAlarm") >= 0) { FailAlarmMute = 1; }
             if (header.indexOf("GET /UnMuteFailAlarm") >= 0) { FailAlarmMute = 0; }
             if (header.indexOf("GET /TestFloodAlarm") >= 0) {
@@ -739,7 +813,7 @@ void loop() {
             }
             if (header.indexOf("GET /IncAlexaNotifyThreshold") >= 0) { AlexaNotificationThreshold++; }
             if (header.indexOf("GET /DecAlexaNotifyThreshold") >= 0) { AlexaNotificationThreshold--; }
-//start chunk6
+            //start chunk6
             switch (WebPageMode) {
               case 1:
                 break;
@@ -813,14 +887,15 @@ void loop() {
                       client.print(F("<div class=\"chart\" style=\"border:1px solid black; display:inline-flex; gap:6px; padding:8px; align-items:stretch;\">"));
 
                       auto printKeyItem = [&](const String& color, const char* label, bool online, const char* ipSuffix) {
-                        client.print(F("<div style=\"width:64px; display:flex; flex-direction:column; align-items:center; text-align:center;\">"));
+                        client.print(F("<div style=\"width:76px; display:flex; flex-direction:column; align-items:center; text-align:center;\">"));
                         client.print("<div style=\"width:" + String(RectWidth) + "px; height:" + String(RectHeight) + "px; background-color:" + color + ";\"></div>");
                         client.print("<p style=\"margin:8px 0; flex-grow:1; line-height:1.2;\">" + String(label) + "</p>");
-                        client.print("<a href=\"http://192.168.1." + String(ipSuffix) + "\" style=\"display:block; width:100%; box-sizing:border-box; padding:4px 0; border-radius:4px; color:white; text-decoration:none; background-color:");
+                        client.print("<a href=\"http://192.168.1." + String(ipSuffix) + "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"display:block; width:100%; box-sizing:border-box; padding:4px 2px; border-radius:4px; color:white; text-decoration:none; font-size:10px; white-space:nowrap; background-color:");
                         client.print(online ? "green" : "red");
-                        client.print(";\">1." + String(ipSuffix) + "</a>");
+                        client.print(";\">192.168.1." + String(ipSuffix) + "</a>");
                         client.print(F("</div>"));
                       };
+
 
                       printKeyItem(ID39Color, "Garage Door", deviceOnline[2], "6");
                       printKeyItem(ID38Color, "Cat Feeder", deviceOnline[8], "12");
@@ -830,8 +905,8 @@ void loop() {
                       printKeyItem(ID34Color, "Office Security", deviceOnline[5], "9");
                       printKeyItem(ID40Color, "Home Security", deviceOnline[7], "11");
                       printKeyItem(ID41Color, "Mortgage Checker", deviceOnline[12], "15");
-//start 7a was somewhere here
-//map part 1 starts here
+                      //start 7a was somewhere here
+                      //map part 1 starts here
                       client.print(F("</div>"));
 
                       // Network Topology Map
@@ -854,14 +929,14 @@ void loop() {
                       if (wanOk) client.print(F("<circle class=\"ok-wave\" cx=\"24\" cy=\"21\" r=\"17\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"1.5\"/>"));
                       client.print(F("</svg><div style=\"background:"));
                       client.print(wanOk ? "#28a745" : "#dc3545");
-                      client.print(F("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.1.1.1</div></div>"));
+                      client.print(F("; color:#fff; border-radius:4px; padding:3px 2px; font-size:10px; white-space:nowrap;\">1.1.1.1</div></div>"));
 
                       // CONNECTOR 0
                       client.print(F("<svg style=\"flex-shrink:0; align-self:flex-end; margin-bottom:32px;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\"><line x1=\"0\" y1=\"10\" x2=\"24\" y2=\"10\" stroke=\"#555\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>"));
 
                       // 1. ROUTER 1 (192.168.1.1 - Index 0)
                       bool r1 = deviceOnline[0];
-                      client.print(F("<div class=\"net-card\"><a href=\"http://192.168.1.1\"><p style=\"margin:2px 0; font-size:13px;\">Router 1 (Futura) </p>"));
+                      client.print(F("<div class=\"net-card\"><a href=\"http://192.168.1.1\" target=\"_blank\" rel=\"noopener noreferrer\"><p style=\"margin:2px 0; font-size:13px;\">Router 1 (Futura)</p>"));
                       client.print(F("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\" class=\""));
                       client.print(r1 ? "" : "err-icon");
                       client.print(F("\"><rect x=\"6\" y=\"24\" width=\"36\" height=\"12\" rx=\"3\" fill=\""));
@@ -870,14 +945,14 @@ void loop() {
                       if (r1) client.print(F("<path class=\"ok-wave\" d=\"M18 10 Q24 4 30 10 M15 6 Q24 -2 33 6\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"2\" stroke-linecap=\"round\"/>"));
                       client.print(F("<circle cx=\"13\" cy=\"30\" r=\"2\" fill=\"#fff\"/><circle cx=\"20\" cy=\"30\" r=\"2\" fill=\"#fff\"/></svg><div style=\"background:"));
                       client.print(r1 ? "#28a745" : "#dc3545");
-                      client.print(F("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.1</div></a></div>"));
+                      client.print(F("; color:#fff; border-radius:4px; padding:3px 2px; font-size:10px; white-space:nowrap;\">192.168.1.1</div></a></div>"));
 
                       // CONNECTOR 1
                       client.print(F("<svg style=\"flex-shrink:0; align-self:flex-end; margin-bottom:32px;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\"><line x1=\"0\" y1=\"10\" x2=\"24\" y2=\"10\" stroke=\"#555\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>"));
 
                       // 2. BRIDGE 1 (192.168.1.253 - Index 9)
                       bool b1 = deviceOnline[9];
-                      client.print(F("<div class=\"net-card\"><a href=\"http://192.168.1.253\"><p style=\"margin:2px 0; font-size:13px;\">Bridge 1 (Comfast AP)</p>"));
+                      client.print(F("<div class=\"net-card\"><a href=\"http://192.168.1.253\" target=\"_blank\" rel=\"noopener noreferrer\"><p style=\"margin:2px 0; font-size:13px;\">Bridge 1 (Comfast AP)</p>"));
                       client.print(F("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\" class=\""));
                       client.print(b1 ? "" : "err-icon");
                       client.print(F("\"><line x1=\"12\" y1=\"16\" x2=\"12\" y2=\"38\" stroke=\"#555\" stroke-width=\"3\"/><path d=\"M12 10 Q24 20 12 30 Z\" fill=\""));
@@ -886,14 +961,14 @@ void loop() {
                       if (b1) client.print(F("<path class=\"ok-wave\" d=\"M24 14 Q30 20 24 26 M30 10 Q38 20 30 30\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"2\" stroke-linecap=\"round\"/>"));
                       client.print(F("</svg><div style=\"background:"));
                       client.print(b1 ? "#28a745" : "#dc3545");
-                      client.print(F("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.253</div></a></div>"));
-// map part 2 starts here
+                      client.print(F("; color:#fff; border-radius:4px; padding:3px 2px; font-size:10px; white-space:nowrap;\">192.168.1.253</div></a></div>"));
+
                       // CONNECTOR 2
                       client.print(F("<svg style=\"flex-shrink:0; align-self:flex-end; margin-bottom:32px;\" width=\"36\" height=\"20\" viewBox=\"0 0 36 20\"><polyline points=\"8,6 2,10 8,14\" fill=\"none\" stroke=\"#f39c12\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><polyline points=\"3,10 16,10 14,5 22,15 20,10 33,10\" fill=\"none\" stroke=\"#f39c12\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><polyline points=\"28,6 34,10 28,14\" fill=\"none\" stroke=\"#f39c12\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"));
 
                       // 3. BRIDGE 2 (192.168.1.254 - Index 10)
                       bool b2 = deviceOnline[10];
-                      client.print(F("<div class=\"net-card\"><a href=\"http://192.168.1.254\"><p style=\"margin:2px 0; font-size:13px;\">Bridge 2 (Comfast STA)</p>"));
+                      client.print(F("<div class=\"net-card\"><a href=\"http://192.168.1.254\" target=\"_blank\" rel=\"noopener noreferrer\"><p style=\"margin:2px 0; font-size:13px;\">Bridge 2 (Comfast STA)</p>"));
                       client.print(F("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\" class=\""));
                       client.print(b2 ? "" : "err-icon");
                       client.print(F("\"><line x1=\"36\" y1=\"16\" x2=\"36\" y2=\"38\" stroke=\"#555\" stroke-width=\"3\"/><path d=\"M36 10 Q24 20 36 30 Z\" fill=\""));
@@ -902,14 +977,14 @@ void loop() {
                       if (b2) client.print(F("<path class=\"ok-wave\" d=\"M24 14 Q18 20 24 26 M18 10 Q10 20 18 30\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"2\" stroke-linecap=\"round\"/>"));
                       client.print(F("</svg><div style=\"background:"));
                       client.print(b2 ? "#28a745" : "#dc3545");
-                      client.print(F("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.254</div></a></div>"));
+                      client.print(F("; color:#fff; border-radius:4px; padding:3px 2px; font-size:10px; white-space:nowrap;\">192.168.1.254</div></a></div>"));
 
                       // CONNECTOR 3
                       client.print(F("<svg style=\"flex-shrink:0; align-self:flex-end; margin-bottom:32px;\" width=\"24\" height=\"20\" viewBox=\"0 0 24 20\"><line x1=\"0\" y1=\"10\" x2=\"24\" y2=\"10\" stroke=\"#555\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>"));
 
                       // 4. ROUTER 2 (192.168.1.2 - Index 1)
                       bool r2 = deviceOnline[1];
-                      client.print(F("<div class=\"net-card\"><a href=\"http://192.168.1.2\"><p style=\"margin:2px 0; font-size:13px;\">Router 2 (Comfast)</p>"));
+                      client.print(F("<div class=\"net-card\"><a href=\"http://192.168.1.2\" target=\"_blank\" rel=\"noopener noreferrer\"><p style=\"margin:2px 0; font-size:13px;\">Router 2 (Comfast)</p>"));
                       client.print(F("<svg width=\"48\" height=\"42\" viewBox=\"0 0 48 42\" class=\""));
                       client.print(r2 ? "" : "err-icon");
                       client.print(F("\"><rect x=\"6\" y=\"24\" width=\"36\" height=\"12\" rx=\"3\" fill=\""));
@@ -918,7 +993,7 @@ void loop() {
                       if (r2) client.print(F("<path class=\"ok-wave\" d=\"M18 10 Q24 4 30 10 M15 6 Q24 -2 33 6\" fill=\"none\" stroke=\"#28a745\" stroke-width=\"2\" stroke-linecap=\"round\"/>"));
                       client.print(F("<circle cx=\"13\" cy=\"30\" r=\"2\" fill=\"#fff\"/><circle cx=\"20\" cy=\"30\" r=\"2\" fill=\"#fff\"/></svg><div style=\"background:"));
                       client.print(r2 ? "#28a745" : "#dc3545");
-                      client.print(F("; color:#fff; border-radius:4px; padding:2px; font-size:12px;\">1.2</div></a></div></div>"));
+                      client.print(F("; color:#fff; border-radius:4px; padding:3px 2px; font-size:10px; white-space:nowrap;\">192.168.1.2</div></a></div></div>"));
                     }
                     break;
 
@@ -935,8 +1010,8 @@ void loop() {
                       client.println("<p>Last Restart was " + LastRebootTime + " on " + LastRebootDate + " which was " + String(UpTimeDays) + " days ago</p>");
 
 
-// Top Navigation & CSV Download Buttons
-client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a> <a href=\"/wdfaillog.csv\"><button class=\"buttonsmall\">Download .CSV</button></a></p>"));
+                      // Top Navigation & CSV Download Buttons
+                      client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a> <a href=\"/wdfaillog.csv\"><button class=\"buttonsmall\">Download .CSV</button></a></p>"));
 
                       streamLogToClient(client, FAIL_LOG_FILE, "Event");
 
@@ -955,9 +1030,9 @@ client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDo
                       snprintf(dtBuf, sizeof(dtBuf), "%02d:%02d:%02d", currenthours, currentminutes, currentseconds);
                       client.println("<p>Current Time is " + String(dtBuf) + "</p>");
 
-                      
-// Top Navigation & CSV Download Buttons
-client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a> <a href=\"/proxylog.csv\"><button class=\"buttonsmall\">Download .CSV</button></a></p>"));
+
+                      // Top Navigation & CSV Download Buttons
+                      client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a> <a href=\"/proxylog.csv\"><button class=\"buttonsmall\">Download .CSV</button></a></p>"));
 
                       streamLogToClient(client, PROXY_LOG_FILE, "Event Info");
 
@@ -983,14 +1058,14 @@ client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDo
     }
     client.stop();  // Always close inbound socket cleanly
   }
-//start chunk7b
+  //start chunk7b
   // Execute deferred Alexa Proxy Virtual Button call AFTER inbound socket is closed
   if (pendingAlexaProxy) {
     pendingAlexaProxy = false;
     NotifyAlexaProxy(pendingProxyID);
   }
 
-   // 1-second RTC & Watchdog check timer
+  // 1-second RTC & Watchdog check timer
   static int lastLoggedHour = -1;
   static int lastSyncedDay = -1;
 
@@ -1013,7 +1088,7 @@ client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDo
       currentmonth = timeinfo.tm_mon + 1;
     }
 
-     // Hourly tasks (at minute 0, once per hour)
+    // Hourly tasks (at minute 0, once per hour)
     if (currentminutes == 0 && currenthours != lastLoggedHour) {
       lastLoggedHour = currenthours;
       UpTimeDays = UpTimeDays + 0.0417;  // (1/24)
@@ -1039,8 +1114,7 @@ client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDo
 
     // Daily RTC resync + slip logging at 03:00 AM (with 12-hour cooldown guard)
     static unsigned long lastDailySyncMillis = 0;
-    if (currenthours == 3 && currentminutes == 0 && currentday != lastSyncedDay &&
-        (lastDailySyncMillis == 0 || millis() - lastDailySyncMillis > 43200000UL)) {
+    if (currenthours == 3 && currentminutes == 0 && currentday != lastSyncedDay && (lastDailySyncMillis == 0 || millis() - lastDailySyncMillis > 43200000UL)) {
       lastSyncedDay = currentday;
       lastDailySyncMillis = millis();
       SetTime(true);  // Syncs clock and logs slip correction to WDFailLog
@@ -1131,7 +1205,7 @@ boolean connectWifi() {
     Serial.println("STA Failed to configure");
   }
 
-    WiFi.begin(RunTimessid.c_str(), RunTimepassword.c_str());
+  WiFi.begin(RunTimessid.c_str(), RunTimepassword.c_str());
   WiFi.setTxPower(WIFI_POWER_15dBm);  // Prevents RF self-interference & packet loss on C3 SuperMini
 
   Serial.println("");
@@ -1177,10 +1251,7 @@ void NotifyAlexa() {         // Expects WDCall to be set before calling
     Serial.print("requesting URL: ");
     Serial.println(url);
 
-    vbClient.print(String("GET ") + url + " HTTP/1.1\r\n" +
-                   "Host: " + VirtualButtonsHost + "\r\n" +
-                   "User-Agent: BuildFailureDetectorESP32C3\r\n" +
-                   "Connection: close\r\n\r\n");
+    vbClient.print(String("GET ") + url + " HTTP/1.1\r\n" + "Host: " + VirtualButtonsHost + "\r\n" + "User-Agent: BuildFailureDetectorESP32C3\r\n" + "Connection: close\r\n\r\n");
 
     Serial.println("VB button " + String(WDCall) + " request sent");
     unsigned long tlsStart = millis();
@@ -1210,10 +1281,7 @@ void NotifyAlexaProxy(byte reqID) {
     Serial.print("requesting URL: ");
     Serial.println(url);
 
-    vbClient.print(String("GET ") + url + " HTTP/1.1\r\n" +
-                   "Host: " + VirtualButtonsHost + "\r\n" +
-                   "User-Agent: BuildFailureDetectorESP32C3\r\n" +
-                   "Connection: close\r\n\r\n");
+    vbClient.print(String("GET ") + url + " HTTP/1.1\r\n" + "Host: " + VirtualButtonsHost + "\r\n" + "User-Agent: BuildFailureDetectorESP32C3\r\n" + "Connection: close\r\n\r\n");
 
     Serial.println("VB button " + String(reqID) + " request sent");
     unsigned long tlsStart = millis();
@@ -1298,9 +1366,3 @@ void SetTime(bool logSlip) {
     appendLogEvent(FAIL_LOG_FILE, "SNTP Sync Failed (30s timeout) - No Valid RTC, Awaiting WAN", MAX_FAIL_EVENTS);
   }
 }  // end SetTime
-
-
-
-
-
-
