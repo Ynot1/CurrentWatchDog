@@ -173,7 +173,7 @@ const char* getEsp32ResetReasonText() {
   switch (esp_reset_reason()) {
     case ESP_RST_POWERON:   return "Power-On Reset";
     case ESP_RST_EXT:       return "External Pin Reset";
-    case ESP_RST_SW:        return "Software Restart";
+    case ESP_RST_SW:        return "Software Restart, possibly OTA update";
     case ESP_RST_PANIC:     return "Exception / Panic Reset";
     case ESP_RST_INT_WDT:   return "Interrupt Watchdog Reset";
     case ESP_RST_TASK_WDT:  return "Task Watchdog Reset";
@@ -279,7 +279,7 @@ void streamLogToClient(WiFiClient& webClient, const char* filename, const char* 
     }
   }
 
-  char lineBuf[120];
+  char lineBuf[180];
   for (int i = count - 1; i >= 0; i--) {
     f.seek(offsets[i]);
     size_t len = f.readBytesUntil('\n', lineBuf, sizeof(lineBuf) - 1);
@@ -390,13 +390,16 @@ bool lastThreeFailsWereRouterResets() {
 
     if (strstr(lineBuf, "Software Restart") != nullptr ||
         strstr(lineBuf, "Boot Heap =") != nullptr ||
+        strstr(lineBuf, "Heap:") != nullptr ||
         strstr(lineBuf, "Heap =") != nullptr ||
         strstr(lineBuf, "Late SNTP") != nullptr ||
         strstr(lineBuf, "WiFi Reconnected") != nullptr ||
+        strstr(lineBuf, "Boot-Loop Guard") != nullptr ||
         strstr(lineBuf, "SNTP Sync Failed") != nullptr ||
-        strstr(lineBuf, "Boot-Loop Guard") != nullptr) {
+        strstr(lineBuf, "RTC Resync") != nullptr) {
       continue;
     }
+
 
 
     significantEventsChecked++;
@@ -487,9 +490,11 @@ void setup() {
   // Persist boot reason and initial heap health to LittleFS
   appendLogEvent(FAIL_LOG_FILE, getEsp32ResetReasonText(), MAX_FAIL_EVENTS);
 
+/*
   char heapLogBuf[80];
   snprintf(heapLogBuf, sizeof(heapLogBuf), "Boot Heap = %u B (MaxBlock = %u B)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   appendLogEvent(FAIL_LOG_FILE, heapLogBuf, MAX_FAIL_EVENTS);
+*/
 
   // Allow TLS connections to Virtual Buttons without certificate chain overhead
   vbClient.setInsecure();
@@ -985,7 +990,10 @@ client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDo
     NotifyAlexaProxy(pendingProxyID);
   }
 
-  // 1-second RTC & Watchdog check timer
+   // 1-second RTC & Watchdog check timer
+  static int lastLoggedHour = -1;
+  static int lastSyncedDay = -1;
+
   if (millis() >= previousMillis) {
     previousMillis = millis() + 1000;
 
@@ -995,34 +1003,51 @@ client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDo
       RotateAndCheckWDArray();
     }
 
-    // Maintain RTC
-    currentseconds = currentseconds + 1;
-    if (currentseconds == 60) {
-      currentseconds = 0;
-      currentminutes = currentminutes + 1;
+    // Read drift-free ESP32 hardware RTC directly (never increments manually)
+    struct tm timeinfo;
+    if (getLocalTime(&timeinfo, 0)) {
+      currentseconds = timeinfo.tm_sec;
+      currentminutes = timeinfo.tm_min;
+      currenthours = timeinfo.tm_hour;
+      currentday = timeinfo.tm_mday;
+      currentmonth = timeinfo.tm_mon + 1;
     }
-    if (currentminutes == 60) {
-      // Things to do every hour here
-      currentminutes = 0;
-      currenthours = currenthours + 1;
+
+     // Hourly tasks (at minute 0, once per hour)
+    if (currentminutes == 0 && currenthours != lastLoggedHour) {
+      lastLoggedHour = currenthours;
       UpTimeDays = UpTimeDays + 0.0417;  // (1/24)
 
-      // Log hourly heap health & fragmentation metric to LittleFS
       uint32_t freeHeap = ESP.getFreeHeap();
       uint32_t maxBlock = ESP.getMaxAllocHeap();
       int fragPct = (freeHeap > 0) ? (100 - (maxBlock * 100 / freeHeap)) : 0;
-      char heapHourlyBuf[72];
-      snprintf(heapHourlyBuf, sizeof(heapHourlyBuf), "Heap = %u B | Frag = %d%% (MaxBlk = %u B)", freeHeap, fragPct, maxBlock);
+
+      size_t fsUsedKB = LittleFS.usedBytes() / 1024;
+      size_t fsTotalKB = LittleFS.totalBytes() / 1024;
+      int fsPct = (fsTotalKB > 0) ? (fsUsedKB * 100 / fsTotalKB) : 0;
+
+      int rssi = WiFi.RSSI();
+      float chipTemp = temperatureRead();
+
+      char heapHourlyBuf[140];
+      snprintf(heapHourlyBuf, sizeof(heapHourlyBuf),
+               "Heap: %uB (Max %uB, Frag %d%%) | FS: %u/%uKB (%d%%) | WiFi: %ddBm | Temp: %.1fC",
+               freeHeap, maxBlock, fragPct, fsUsedKB, fsTotalKB, fsPct, rssi, chipTemp);
       appendLogEvent(FAIL_LOG_FILE, heapHourlyBuf, MAX_FAIL_EVENTS);
     }
-    if (currenthours >= 24) {
-      // Things to do every day here
-      currentseconds = 0;
-      currentminutes = 0;
-      currenthours = 0;
-      SetTime();  // Resync clock daily
+
+
+    // Daily RTC resync + slip logging at 03:00 AM (with 12-hour cooldown guard)
+    static unsigned long lastDailySyncMillis = 0;
+    if (currenthours == 3 && currentminutes == 0 && currentday != lastSyncedDay &&
+        (lastDailySyncMillis == 0 || millis() - lastDailySyncMillis > 43200000UL)) {
+      lastSyncedDay = currentday;
+      lastDailySyncMillis = millis();
+      SetTime(true);  // Syncs clock and logs slip correction to WDFailLog
     }
+
   }  // end 1 second
+
 
   ArduinoOTA.handle();
 }  // end void loop
@@ -1251,7 +1276,7 @@ void SetTime(bool logSlip) {
     if (logSlip && hadOldTime && beforeEpoch > 1700000000) {
       long rawDiff = (long)(afterEpoch - beforeEpoch);
       char slipBuf[72];
-      snprintf(slipBuf, sizeof(slipBuf), "Midnight RTC Resync: slip corrected = %+ld sec", rawDiff);
+      snprintf(slipBuf, sizeof(slipBuf), "Daily 03:00 RTC Resync: slip corrected = %+ld sec", rawDiff);
       appendLogEvent(FAIL_LOG_FILE, slipBuf, MAX_FAIL_EVENTS);
     }
   } else if (clockValid) {
