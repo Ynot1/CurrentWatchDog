@@ -12,7 +12,7 @@
 //#define STACODE "YOUR_VIRTUAL_BUTTONS_ACCESS_CODE_HERE"  // see https://virtualbuttons.com
 #define STACODE "amzn1.ask.account.AFHAAQFF43O6XBUSKHQ537XX66QPLCHNUASFIJV6DS4R3Q2NFCMQDCXQLNKFRTM2RQ7SDI6U5RNR6IRXPUYDR4GEYKDJBV6XZKWOT4ZLLG3XRTAJBFLQHEGQZJDKX5YGTWWMJJ64XTHX7ASX4UZ6GFNJQICQI3UTIOQJUQCXSGXTFE4MULS6S7UJVRXAXVDPWQXICV6NKFB4QHQ"  // see www.virtualbuttons.com for more information
 
-const String LastUpDated = "28th Dec 2026 (ESP32-C3)";
+const String LastUpDated = "29th Dec 2026 (ESP32-C3)";
 
 //const char* VirtualButtonsHost = "https://virtualbuttons.com";
 const char* VirtualButtonsHost = "api.virtualbuttons.com";
@@ -506,8 +506,9 @@ void setup() {
 }  // end void setup
 
 // Native ESP-IDF ICMP single-packet ping helper (zero external libraries required)
-bool pingSingleHost(IPAddress targetIP, uint32_t timeoutMs = 800) {
-  bool gotReply = false;
+// Native ESP-IDF 3-packet burst ICMP ping (wakes ARP across wireless bridges & prevents false drops)
+bool pingSingleHost(IPAddress targetIP, uint32_t perPacketTimeoutMs = 600) {
+  volatile bool gotReply = false;
 
   ip_addr_t targetAddr;
   ip4_addr_set_u32(&targetAddr.u_addr.ip4, (uint32_t)targetIP);
@@ -515,20 +516,22 @@ bool pingSingleHost(IPAddress targetIP, uint32_t timeoutMs = 800) {
 
   esp_ping_config_t pingConfig = ESP_PING_DEFAULT_CONFIG();
   pingConfig.target_addr = targetAddr;
-  pingConfig.count = 1;
-  pingConfig.timeout_ms = timeoutMs;
+  pingConfig.count = 3;                      // Send up to 3 packets so packet 1 warms ARP if needed
+  pingConfig.interval_ms = 150;              // 150ms spacing between burst packets
+  pingConfig.timeout_ms = perPacketTimeoutMs;
 
   esp_ping_callbacks_t cbs = {};
-  cbs.cb_args = &gotReply;
+  cbs.cb_args = (void*)&gotReply;
   cbs.on_ping_success = [](esp_ping_handle_t hdl, void* args) {
-    *(bool*)args = true;
+    *(volatile bool*)args = true;
   };
 
   esp_ping_handle_t pingHandle;
   if (esp_ping_new_session(&pingConfig, &cbs, &pingHandle) == ESP_OK) {
     esp_ping_start(pingHandle);
     unsigned long startWait = millis();
-    while (!gotReply && (millis() - startWait < timeoutMs + 100)) {
+    // Exit immediately as soon as ANY of the 3 packets replies (typically <25ms)
+    while (!gotReply && (millis() - startWait < (perPacketTimeoutMs * 3 + 200))) {
       delay(10);
     }
     esp_ping_stop(pingHandle);
@@ -537,12 +540,14 @@ bool pingSingleHost(IPAddress targetIP, uint32_t timeoutMs = 800) {
   return gotReply;
 }  // end pingSingleHost
 
+
 void updatePingStatuses() {
   if (millis() - lastPingTime >= PING_INTERVAL) {
     lastPingTime = millis();
 
     // Ping only the current device in the queue (tender 1-packet ping)
-    bool pingSuccess = pingSingleHost(deviceIPs[currentDeviceIndex], 1500);
+    bool pingSuccess = pingSingleHost(deviceIPs[currentDeviceIndex], 600);
+  //bool pingSuccess = pingSingleHost(deviceIPs[currentDeviceIndex], 1500);
     deviceOnline[currentDeviceIndex] = pingSuccess;
 
     // Monitor Edge Router (Router1IP at index 0) for self-healing reset
