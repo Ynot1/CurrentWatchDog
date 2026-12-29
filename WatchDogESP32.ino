@@ -59,12 +59,12 @@ const IPAddress CatFeederIP(192, 168, 1, 12);       // index 8
 const IPAddress Bridge1IP(192, 168, 1, 253);        // index 9
 const IPAddress Bridge2IP(192, 168, 1, 254);        // index 10
 const IPAddress InternetIP(1, 1, 1, 1);             // index 11 (Cloudflare DNS)
-const IPAddress MortageChecker(192, 168, 1, 15);    // index 12
+const IPAddress MortgageChecker(192, 168, 1, 15);    // index 12
 
 const IPAddress deviceIPs[NUM_DEVICES] = {
   Router1IP, Router2IP, GarageDoorIP, FloodDetectorIP,
   FreezerIP, OfficeSecurityIP, TenantSecurityIP, HomeSecurityIP,
-  CatFeederIP, Bridge1IP, Bridge2IP, InternetIP, MortageChecker
+  CatFeederIP, Bridge1IP, Bridge2IP, InternetIP, MortgageChecker
 };
 
 bool deviceOnline[NUM_DEVICES] = { false };  // Latest online/offline ping status
@@ -388,9 +388,20 @@ bool lastThreeFailsWereRouterResets() {
     lineBuf[len] = '\0';
     if (strlen(lineBuf) == 0) continue;
 
-    if (strstr(lineBuf, "Software Restart") != nullptr || strstr(lineBuf, "Boot Heap =") != nullptr || strstr(lineBuf, "Heap:") != nullptr || strstr(lineBuf, "Heap =") != nullptr || strstr(lineBuf, "Late SNTP") != nullptr || strstr(lineBuf, "WiFi Reconnected") != nullptr || strstr(lineBuf, "Boot-Loop Guard") != nullptr || strstr(lineBuf, "SNTP Sync Failed") != nullptr || strstr(lineBuf, "RTC Resync") != nullptr) {
+     if (strstr(lineBuf, "Software Restart") != nullptr ||
+        strstr(lineBuf, "Boot Heap =") != nullptr ||
+        strstr(lineBuf, "Heap:") != nullptr ||
+        strstr(lineBuf, "Heap =") != nullptr ||
+        strstr(lineBuf, "Late SNTP") != nullptr ||
+        strstr(lineBuf, "WiFi Reconnected") != nullptr ||
+        strstr(lineBuf, "Boot-Loop Guard") != nullptr ||
+        strstr(lineBuf, "SNTP Sync Failed") != nullptr ||
+        strstr(lineBuf, "RTC Resync") != nullptr ||
+        strstr(lineBuf, "Ping Failed:") != nullptr ||
+        strstr(lineBuf, "Ping Restored:") != nullptr) {
       continue;
     }
+
 
 
 
@@ -543,16 +554,48 @@ bool pingSingleHost(IPAddress targetIP, uint32_t perPacketTimeoutMs = 800) {
 
 
 
+// Human-readable device names matching deviceIPs[0..12]
+const char* deviceNames[NUM_DEVICES] = {
+  "Edge Router 1 @27 (192.168.1.1)",
+  "User Router 2 @27A (192.168.1.2)",
+  "Garage Door (192.168.1.6)",
+  "Flood Detector (192.168.1.7)",
+  "Freezer (192.168.1.8)",
+  "Office Security (192.168.1.9)",
+  "Tenant Security (192.168.1.10)",
+  "27A Home Security (192.168.1.11)",
+  "Cat Feeder (192.168.1.12)",
+  "AP Bridge 1 @ 27 (192.168.1.253)",
+  "STA Bridge 2 @ 27A (192.168.1.254)",
+  "Chorus Fibre Proxy (1.1.1.1)",
+  "Mortgage Checker (192.168.1.15)"
+};
+
+// Tracks whether each device was previously online (starts false until first successful ping after boot)
+bool prevDeviceOnline[NUM_DEVICES] = { false };
+
 void updatePingStatuses() {
   if (millis() - lastPingTime >= PING_INTERVAL) {
     lastPingTime = millis();
 
-    // Ping only the current device in the queue (tender 1-packet ping)
-    bool pingSuccess = pingSingleHost(deviceIPs[currentDeviceIndex], 600);
-  //bool pingSuccess = pingSingleHost(deviceIPs[currentDeviceIndex], 1500);
+    // Ping only the current device in the queue
+    bool pingSuccess = pingSingleHost(deviceIPs[currentDeviceIndex], 800);
     deviceOnline[currentDeviceIndex] = pingSuccess;
 
-    // Monitor Edge Router (Router1IP at index 0) for self-healing reset
+    // Log state transitions (Online -> Offline or Offline -> Online) to WDFailLog
+    if (pingSuccess && !prevDeviceOnline[currentDeviceIndex]) {
+      prevDeviceOnline[currentDeviceIndex] = true;
+      char pingUpBuf[72];
+      snprintf(pingUpBuf, sizeof(pingUpBuf), "Ping Restored: %s", deviceNames[currentDeviceIndex]);
+      appendLogEvent(FAIL_LOG_FILE, pingUpBuf, MAX_FAIL_EVENTS);
+    } else if (!pingSuccess && prevDeviceOnline[currentDeviceIndex]) {
+      prevDeviceOnline[currentDeviceIndex] = false;
+      char pingDownBuf[72];
+      snprintf(pingDownBuf, sizeof(pingDownBuf), "Ping Failed: %s", deviceNames[currentDeviceIndex]);
+      appendLogEvent(FAIL_LOG_FILE, pingDownBuf, MAX_FAIL_EVENTS);
+    }
+
+    // Monitor Edge Router (Router1IP at index 0) for 3-strike self-healing reset
     if (currentDeviceIndex == 0) {
       if (pingSuccess) {
         if (edgeRouterFailCount > 0 || bootLoopGuardTripped) {
@@ -590,6 +633,7 @@ void updatePingStatuses() {
     }
   }
 }  // end updatePingStatuses
+
 
 //start chunk5
 void loop() {
