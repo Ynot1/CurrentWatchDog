@@ -1,6 +1,6 @@
 // WATCHDOG COLLECTOR - Refactored for ESP32-C3 SuperMini
 // Fixed IP: 192.168.1.4 | Persistent LittleFS Logging | Self-Healing Router Watchdog
-
+// select Tools → Partition Scheme → Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS), and flash once over USB.
 #include <time.h>
 #include <esp_sntp.h>
 #include <WiFi.h>
@@ -22,8 +22,8 @@ const String access_code = STACODE;
 // LittleFS log configuration
 const char* FAIL_LOG_FILE = "/wdfaillog.csv";
 const char* PROXY_LOG_FILE = "/proxylog.csv";
-const int MAX_FAIL_EVENTS = 1000;
-const int MAX_PROXY_EVENTS = 1000;
+const int MAX_FAIL_EVENTS = 750;  // WAS 1000
+const int MAX_PROXY_EVENTS = 750; // WAS 1000
 
 // Hardware pins (ESP32-C3 SuperMini)
 const int LED_PIN = 8;        // Onboard blue LED on ESP32-C3 SuperMini (active LOW)
@@ -558,17 +558,17 @@ bool pingSingleHost(IPAddress targetIP, uint32_t perPacketTimeoutMs = 800) {
 const char* deviceNames[NUM_DEVICES] = {
   "Edge Router 1 @27 (192.168.1.1)",
   "User Router 2 @27A (192.168.1.2)",
-  "Garage Door (192.168.1.6)",
-  "Flood Detector (192.168.1.7)",
-  "Freezer (192.168.1.8)",
-  "Office Security (192.168.1.9)",
-  "Tenant Security (192.168.1.10)",
-  "27A Home Security (192.168.1.11)",
-  "Cat Feeder (192.168.1.12)",
+  "Garage Door @27 (192.168.1.6)",
+  "Flood Detector @27 (192.168.1.7)",
+  "Freezer Alarm @27 (192.168.1.8)",
+  "Office Security @27 (192.168.1.9)",
+  "Tenant Security @27 (192.168.1.10)",
+  "Home Security @27A (192.168.1.11)",
+  "Cat Feeder @27 (192.168.1.12)",
   "AP Bridge 1 @ 27 (192.168.1.253)",
   "STA Bridge 2 @ 27A (192.168.1.254)",
-  "Chorus Fibre Proxy (1.1.1.1)",
-  "Mortgage Checker (192.168.1.15)"
+  "Chorus Fibre Proxy @World (1.1.1.1)",
+  "27A Mortgage Checker @27A (192.168.1.15)"
 };
 
 // Tracks whether each device was previously online (starts false until first successful ping after boot)
@@ -701,23 +701,55 @@ void loop() {
         }
         if (c == '\n') {
           if (currentLine.length() == 0) {
-            // Handle CSV file download requests before sending standard HTML headers
-            if (header.indexOf("GET /wdfaillog.csv") >= 0) {
-              streamCsvDownload(client, FAIL_LOG_FILE, "wdfaillog.csv", "Date,Time,Event");
-              break;
-            }
-            if (header.indexOf("GET /proxylog.csv") >= 0) {
-              streamCsvDownload(client, PROXY_LOG_FILE, "proxylog.csv", "Date,Time,Event Info");
+            // Handle raw CSV file upload restore
+            if (header.indexOf("POST /uploadFail") >= 0 || header.indexOf("POST /uploadProxy") >= 0) {
+              const char* targetFile = (header.indexOf("POST /uploadFail") >= 0) ? FAIL_LOG_FILE : PROXY_LOG_FILE;
+
+              // Parse Content-Length from HTTP headers
+              long contentLen = 0;
+              int clIdx = header.indexOf("Content-Length:");
+              if (clIdx >= 0) {
+                contentLen = header.substring(clIdx + 15).toInt();
+              }
+
+              File wf = LittleFS.open(targetFile, FILE_WRITE);
+              if (wf && contentLen > 0) {
+                long bytesRead = 0;
+                bool firstLineChecked = false;
+                String firstLineBuf = "";
+                unsigned long ulStart = millis();
+
+                while (bytesRead < contentLen && (millis() - ulStart < 10000)) {
+                  if (client.available()) {
+                    char ch = client.read();
+                    bytesRead++;
+                    ulStart = millis();
+
+                    // Strip optional "Date,Time,..." CSV download header on line 1
+                    if (!firstLineChecked) {
+                      firstLineBuf += ch;
+                      if (ch == '\n') {
+                        firstLineChecked = true;
+                        if (!firstLineBuf.startsWith("Date,Time,")) {
+                          wf.print(firstLineBuf);
+                        }
+                      }
+                    } else {
+                      wf.write((uint8_t)ch);
+                    }
+                  }
+                }
+                wf.close();
+              }
+
+              client.println(F("HTTP/1.1 200 OK"));
+              client.println(F("Content-Type: text/plain"));
+              client.println(F("Connection: close"));
+              client.println();
+              client.println(F("Restore complete!"));
               break;
             }
 
-            client.println(F("HTTP/1.1 200 OK"));
-            client.println(F("Content-type:text/html"));
-            client.println(F("Connection: close"));
-            client.println();
-
-            Serial.println("the original last header was");
-            Serial.println(header);
 
             // WatchDog Endpoint Check-Ins
             if (header.indexOf("Host: WatchDog Endpoint41") >= 0) {
@@ -854,6 +886,8 @@ void loop() {
               PageMode = 3;
               TwitchLED();
             }
+            if (header.indexOf("GET /Restore") >= 0) { WebPageMode = 2; PageMode = 4; TwitchLED(); }
+
             if (header.indexOf("GET /MuteFailAlarm") >= 0) { FailAlarmMute = 1; }
             if (header.indexOf("GET /UnMuteFailAlarm") >= 0) { FailAlarmMute = 0; }
             if (header.indexOf("GET /TestFloodAlarm") >= 0) {
@@ -1090,6 +1124,18 @@ void loop() {
                       // Bottom Navigation Buttons
                       client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a></p>"));
                     }
+                case 4:  // Restore CSV Logs Page
+                {
+                  client.println(F("<h2>Restore LittleFS CSV Logs</h2>"));
+                  client.println(F("<p>Select your downloaded .csv files to restore them to flash:</p>"));
+                  client.println(F("<p><strong>WDFailLog (.csv):</strong> <input type=\"file\" id=\"f1\" accept=\".csv\"> <button onclick=\"up('f1','/uploadFail')\">Upload Fail Log</button></p>"));
+                  client.println(F("<p><strong>ProxyLog (.csv):</strong> <input type=\"file\" id=\"f2\" accept=\".csv\"> <button onclick=\"up('f2','/uploadProxy')\">Upload Proxy Log</button></p>"));
+                  client.println(F("<p id=\"st\" style=\"font-weight:bold;\"></p>"));
+                  client.println(F("<p><a href=\"/WatchDog\"><button class=\"buttonsmall\">WatchDog</button></a> <a href=\"/WDFailLog\"><button class=\"buttonsmall\">WDFailLog</button></a> <a href=\"/ProxyLog2\"><button class=\"buttonsmall\">ProxyLog</button></a></p>"));
+                  client.println(F("<script>function up(id,url){const f=document.getElementById(id).files[0];if(!f){alert('Choose a file first');return;}document.getElementById('st').innerText='Uploading '+f.name+'...';fetch(url,{method:'POST',body:f}).then(r=>r.text()).then(t=>{document.getElementById('st').innerText=f.name+': '+t;});}</script>"));
+                }
+                break;
+
                     break;
 
                 }  // end switch PageMode
