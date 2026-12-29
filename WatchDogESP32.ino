@@ -72,7 +72,7 @@ bool deviceOnline[NUM_DEVICES] = { false };  // Latest online/offline ping statu
 // Background pinging & edge router self-healing variables
 unsigned long lastPingTime = 0;
 int currentDeviceIndex = 0;
-const unsigned long PING_INTERVAL = 3000;  // Ping 1 device every 3 seconds
+const unsigned long PING_INTERVAL = 5000;  // Ping 1 device every 5 seconds
 int edgeRouterFailCount = 0;
 const int EDGE_ROUTER_FAIL_LIMIT = 3;  // 3 consecutive failed pings trigger reset check
 bool bootLoopGuardTripped = false;     // Prevents repeated resets during prolonged outage
@@ -507,7 +507,8 @@ void setup() {
 
 // Native ESP-IDF ICMP single-packet ping helper (zero external libraries required)
 // Native ESP-IDF 3-packet burst ICMP ping (wakes ARP across wireless bridges & prevents false drops)
-bool pingSingleHost(IPAddress targetIP, uint32_t perPacketTimeoutMs = 600) {
+// Native ESP-IDF 3-packet ICMP ping (250ms spacing + safe session teardown)
+bool pingSingleHost(IPAddress targetIP, uint32_t perPacketTimeoutMs = 800) {
   volatile bool gotReply = false;
 
   ip_addr_t targetAddr;
@@ -516,8 +517,8 @@ bool pingSingleHost(IPAddress targetIP, uint32_t perPacketTimeoutMs = 600) {
 
   esp_ping_config_t pingConfig = ESP_PING_DEFAULT_CONFIG();
   pingConfig.target_addr = targetAddr;
-  pingConfig.count = 3;                      // Send up to 3 packets so packet 1 warms ARP if needed
-  pingConfig.interval_ms = 150;              // 150ms spacing between burst packets
+  pingConfig.count = 3;                      // 3 packets spaced 250ms apart
+  pingConfig.interval_ms = 250;
   pingConfig.timeout_ms = perPacketTimeoutMs;
 
   esp_ping_callbacks_t cbs = {};
@@ -526,19 +527,20 @@ bool pingSingleHost(IPAddress targetIP, uint32_t perPacketTimeoutMs = 600) {
     *(volatile bool*)args = true;
   };
 
-  esp_ping_handle_t pingHandle;
-  if (esp_ping_new_session(&pingConfig, &cbs, &pingHandle) == ESP_OK) {
+  esp_ping_handle_t pingHandle = nullptr;
+  if (esp_ping_new_session(&pingConfig, &cbs, &pingHandle) == ESP_OK && pingHandle != nullptr) {
     esp_ping_start(pingHandle);
     unsigned long startWait = millis();
-    // Exit immediately as soon as ANY of the 3 packets replies (typically <25ms)
-    while (!gotReply && (millis() - startWait < (perPacketTimeoutMs * 3 + 200))) {
+    while (!gotReply && (millis() - startWait < 1800)) {
       delay(10);
     }
     esp_ping_stop(pingHandle);
+    delay(20);  // Let background ping task finish any in-flight callback before freeing session
     esp_ping_delete_session(pingHandle);
   }
   return gotReply;
 }  // end pingSingleHost
+
 
 
 void updatePingStatuses() {
