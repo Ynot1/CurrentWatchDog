@@ -1,6 +1,14 @@
 // WATCHDOG COLLECTOR - Refactored for ESP32-C3 SuperMini
 // Fixed IP: 192.168.1.4 | Persistent LittleFS Logging | Self-Healing Router Watchdog
 // select Tools → Partition Scheme → Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS), and flash once over USB.
+// ============================================================================
+// ARDUINO IDE FLASHING SETTINGS (Keep identical if flashing over USB/Serial):
+//   Board:            ESP32C3 Dev Module
+//   Partition Scheme: Minimal SPIFFS (1.9MB APP with OTA / 190KB SPIFFS)
+//   USB CDC On Boot:  Enabled (if using native USB serial)
+// Note: OTA updates only flash the app partition and preserve LittleFS data.
+// ============================================================================
+
 #include <time.h>
 #include <esp_sntp.h>
 #include <WiFi.h>
