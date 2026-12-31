@@ -20,7 +20,7 @@
 //#define STACODE "YOUR_VIRTUAL_BUTTONS_ACCESS_CODE_HERE"  // see https://virtualbuttons.com
 #define STACODE "amzn1.ask.account.AFHAAQFF43O6XBUSKHQ537XX66QPLCHNUASFIJV6DS4R3Q2NFCMQDCXQLNKFRTM2RQ7SDI6U5RNR6IRXPUYDR4GEYKDJBV6XZKWOT4ZLLG3XRTAJBFLQHEGQZJDKX5YGTWWMJJ64XTHX7ASX4UZ6GFNJQICQI3UTIOQJUQCXSGXTFE4MULS6S7UJVRXAXVDPWQXICV6NKFB4QHQ"  // see www.virtualbuttons.com for more information
 
-const String LastUpDated = "29th Dec 2026 (ESP32-C3)";
+const String LastUpDated = "31st Dec 2026 ";
 
 //const char* VirtualButtonsHost = "https://virtualbuttons.com";
 const char* VirtualButtonsHost = "api.virtualbuttons.com";
@@ -35,6 +35,7 @@ const int MAX_PROXY_EVENTS = 1000;  // WAS 1000
 
 // Hardware pins (ESP32-C3 SuperMini)
 const int LED_PIN = 8;        // Onboard blue LED on ESP32-C3 SuperMini (active LOW)
+const int EXT_LED_PIN = 3;    // External BC557 PNP LED driver on GPIO 3 (5V rail)
 const int PushButtonPin = 4;  // Free GPIO with internal pullup for future push button use
 
 bool PushButtonState = HIGH;      // Current state of the local push button
@@ -196,6 +197,20 @@ const char* getEsp32ResetReasonText() {
     default: return "Unknown Reset";
   }
 }  // end getEsp32ResetReasonText
+
+void setLeds(bool turnOn) {
+  // Onboard LED on GPIO 8 (3.3V active LOW)
+  digitalWrite(LED_PIN, turnOn ? LOW : HIGH);
+
+  // External BC557 on GPIO 3 (5V emitter: drive LOW to turn ON, float INPUT to turn OFF)
+  if (turnOn) {
+    pinMode(EXT_LED_PIN, OUTPUT);
+    digitalWrite(EXT_LED_PIN, LOW);
+  } else {
+    pinMode(EXT_LED_PIN, INPUT);  // High-Z off state
+  }
+}  // end setLeds
+
 
 // Appends a single CSV line (Date,Time,Event) to LittleFS and trims oldest if over cap
 void appendLogEvent(const char* filename, const char* eventText, int maxEvents) {
@@ -431,13 +446,13 @@ bool lastThreeFailsWereRouterResets() {
 
 
 //start chunk4
+
 void setup() {
   pinMode(LED_PIN, OUTPUT);
-  digitalWrite(LED_PIN, HIGH);  // LED off initially (active LOW)
+  setLeds(false);  // Both onboard and external LEDs OFF initially
   pinMode(PushButtonPin, INPUT_PULLUP);
 
   Serial.begin(115200);
-  delay(2000);
   Serial.println("void setup starting ");
   Serial.println("Booting Watchdog ESP32-C3, 2 sec delay...");
   delay(2000);
@@ -449,11 +464,11 @@ void setup() {
     Serial.println("LittleFS Mounted successfully.");
   }
 
-  Serial.println("flashing LED on GPIO8 to indicate boot...");
+  Serial.println("flashing LEDs to indicate boot...");
   for (int b = 0; b < 3; b++) {
-    digitalWrite(LED_PIN, LOW);
+    setLeds(true);
     delay(100);
-    digitalWrite(LED_PIN, HIGH);
+    setLeds(false);
     delay(100);
   }
   Serial.println("boot flashing is over....");
@@ -463,9 +478,9 @@ void setup() {
   if (wifiConnected) {
     Serial.println("flashing slow twice to indicate wifi connected...");
     for (int b = 0; b < 2; b++) {
-      digitalWrite(LED_PIN, LOW);
+      setLeds(true);
       delay(1000);
-      digitalWrite(LED_PIN, HIGH);
+      setLeds(false);
       delay(1000);
     }
 
@@ -491,14 +506,8 @@ void setup() {
   LastRebootDate = String(bootDateBuf);
   LastRebootTime = String(bootTimeBuf);
 
-  // Persist boot reason and initial heap health to LittleFS
+  // Persist boot reason to LittleFS
   appendLogEvent(FAIL_LOG_FILE, getEsp32ResetReasonText(), MAX_FAIL_EVENTS);
-
-  /*
-  char heapLogBuf[80];
-  snprintf(heapLogBuf, sizeof(heapLogBuf), "Boot Heap = %u B (MaxBlock = %u B)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-  appendLogEvent(FAIL_LOG_FILE, heapLogBuf, MAX_FAIL_EVENTS);
-*/
 
   // Allow TLS connections to Virtual Buttons without certificate chain overhead
   vbClient.setInsecure();
@@ -507,16 +516,15 @@ void setup() {
   ArduinoOTA.begin();
 
   Serial.println("flashing slow to indicate setup complete...");
-  for (int b = 0; b < 3; b++) {
-    digitalWrite(LED_PIN, LOW);
+  for (int b = 0; b < 4; b++) {
+    setLeds(true);
     delay(1000);
-    digitalWrite(LED_PIN, HIGH);
+    setLeds(false);
     delay(1000);
   }
   Serial.println("end of void setup... Delaying 1 sec...");
   delay(1000);
 }  // end void setup
-
 
 // Native ESP-IDF 3-packet ICMP ping (250ms spacing + safe session teardown)
 bool pingSingleHost(IPAddress targetIP, uint32_t perPacketTimeoutMs = 800) {
@@ -1316,11 +1324,21 @@ if (client) {
     }
   }  // end RotateAndCheckWDArray
   //start chunk8
+  /* old twitchLED
   void TwitchLED() {
     digitalWrite(LED_PIN, LOW);
     delay(10);
     digitalWrite(LED_PIN, HIGH);
   }  // end TwitchLED
+  */
+
+  void TwitchLED() {
+    setLeds(true); 
+    delay(20); 
+    setLeds(false);
+  }  // end TwitchLED
+
+
 
   // Connect to WiFi – returns true if successful or false if not
   boolean connectWifi() {
